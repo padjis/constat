@@ -96,17 +96,10 @@ In French, a *constat* is a formal written statement of observed fact — what a
 or what two drivers sign after a collision. Not an opinion, not a recommendation. A record of what
 was found, by somebody willing to put their name to it.
 
-## Try it
+---
 
-```bash
-git clone https://github.com/padjis/constat && cd constat
-./install.sh        # Linux, Python 3.11+, git
-./demo.sh           # the whole loop on a throwaway repository — no key, no network
-```
+Constat is open source, Apache-2.0, and **contributions are very welcome**.
 
-`demo.sh` also shows the **refusals**, which are the product working rather than failing.
-
-**Then:** [README.md](README.md) for the repository · [USAGE.md](USAGE.md) for the manual ·
-[DECISIONS.md](DECISIONS.md) for why everything is the way it is, including what was reversed.
-
-Contributions very welcome — Apache-2.0, DCO, [CONTRIBUTING.md](CONTRIBUTING.md).
+[The repository](https://github.com/padjis/constat) has everything else: how to run it in one
+command, the manual, and [DECISIONS.md](DECISIONS.md) — why each thing is the way it is, including
+the choices that were reversed.
