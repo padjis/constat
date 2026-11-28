@@ -147,6 +147,20 @@ that made the answer to *"can we implement the actions which cannot be used thro
 **no**: a skill is prose telling a model to run a command it can already reach, and that absence is
 only enforceable as a list.
 
+**`ABOUT.md` is new, and every document now states the present state (CON-130).** Written for
+somebody arriving from a link rather than from the repository: the problem, what a rule looks like,
+the five steps, who it is for, and what Constat does not do. No commands, no architecture.
+
+The audit behind it found more drift than expected, and the worst of it was the **first thing a
+visitor reads**: the README's status block said Constat *"does not yet classify anything, produce a
+report, or support review and baselines"* — all three false — and its one-sentence MVP still
+described comparing two revisions of one repository and a human **editing** the proposal, which
+D-043 removed on 2026-11-10. Also corrected: `PRODUCT_SPEC.md` promising edits and comments,
+`LOOP.md` on the pre-CON-116 page names, *five tools* where there are seven, *697 tests* where
+there are 1686, *schema 9* where it is 23, and `tryconstat.com` as the homepage — the domain D-014
+chose and nobody ever registered. `LIMITS.md` § 5 gained the honest scope of the "no agent can
+accept" guarantee: it covers the agent surface, not what a shell can reach.
+
 **Next smallest task:** two things are waiting on the author and nothing is waiting on me.
 Proposals **30–32** on `decisions/to-review/632` await a verdict, and **30's statement needs
 rejecting and re-proposing** — it ends *"because nothing else reaches it"*, which is leaked

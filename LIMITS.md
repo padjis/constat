@@ -97,7 +97,15 @@ without recording, for seeing what Constat read first.
 a checkbox carries no author. A rule citation (`R-7`) is not a proposal id and is refused. A verdict
 rewritten after it was recorded is reported rather than applied, because a recorded decision is
 append-only — retiring the rule is the way back. And no agent can accept: there is no `accept` tool
-on any MCP surface and a test asserts the live tool list (D-048, D-055 as amended by D-106).
+on any MCP surface and a test asserts the live tool list (D-048, D-055 as amended by D-106). **That
+absence cannot be repackaged as a skill** — a skill is prose telling a model to run a command it can
+already reach, and only a tool list is enforceable (D-132).
+
+**What that guarantee does and does not cover.** It is about Constat's *agent surface*, not about
+what a shell can reach. An agent with shell access can run `constat rule accept 1`, and the record
+would show `channel: cli`, `verification: asserted`, and a name taken from git config — the same row
+a person's acceptance writes. Nothing distinguishes them. Whether that should change is an open
+question, recorded here rather than left to be discovered.
 
 So the remaining gap is narrower, and what is left of it is now permanent. **Free-form comments are
 withdrawn as out of MVP scope (D-129):** a reviewer's input is a verdict and nothing else, so

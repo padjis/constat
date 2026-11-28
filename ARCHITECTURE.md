@@ -33,7 +33,7 @@ rules structurally enforced rather than merely intended.
 ```mermaid
 flowchart TD
     CLI["CLI — thin: parse, validate, dispatch, render"]
-    MCP["MCP server — stdio, optional extra, five tools"]
+    MCP["MCP server — stdio, optional extra, seven tools"]
     OPS["operations.py — collect, gather, export, submit, render, publish"]
 
     subgraph DET["Deterministic — no provider or network needed"]
@@ -127,7 +127,7 @@ sequenceDiagram
 
     Dev->>Host: work out what ticket 622 changed
     Host->>Constat: spawn on stdio, initialise, list tools
-    Constat-->>Host: five tools, none of which can accept
+    Constat-->>Host: seven tools, none of which can accept
 
     Host->>Constat: gather evidence for 622
     Constat->>Repos: resolve the ticket commits, read-only
@@ -176,7 +176,7 @@ sequenceDiagram
         Dev->>Constat: gather evidence for 622, again
         Constat->>Repos: the new commits, read-only
         Constat-->>Host: a fresh payload, and round again
-        Note over Host,Model: the next reading sees the new evidence but not why<br/>the last one was rejected — CON-47 and CON-48 are unbuilt
+        Note over Host,Model: the next reading sees the new evidence but not why<br/>the last one was rejected — comments are out of scope (D-129)
     end
 ```
 
@@ -214,7 +214,7 @@ flowchart LR
     end
 
     subgraph LOCAL["Your machine — Constat holds no API key"]
-        S["constat mcp — five tools"]
+        S["constat mcp — seven tools"]
         W["Workspace"]
         R["Repositories"]
     end
@@ -330,10 +330,11 @@ constat/
       anthropic.py    # the one real provider, optional extra (D-057)
   publish/
     port.py           # the Target protocol and PublishedRef (D-058)
+    decisions.py      # the page a verdict is written on, and reading it back (D-126)
     targets/
       git_pages.py    # the default target: a git-backed docs repository
   store/
-    schema.py         # schema 9 + migrations + append-only triggers
+    schema.py         # schema 23 + migrations + append-only triggers
     settings.py       # workspace settings; the one table not append-only (D-060)
     workspace.py      # connection, versioning, transactions
     registry.py       # registered repositories (D-025, D-027, D-028)
@@ -341,11 +342,17 @@ constat/
     catalogue.py      # current rules, matching, coverage
     proposals.py      # rule proposals and decisions, append-only (D-051)
     acceptance.py     # Review: accept / reject / history (D-053)
-tests/                # 697 tests; conftest.py + helpers.py build throwaway repos
+    areas.py          # declared areas (D-079, CON-88)
+    releases.py       # declared releases and what was agreed for them (D-102)
+    checkpoints.py    # the agreed state at a point in time (D-085)
+    history.py        # a rule's versions, and what each rested on
+    requirements.py   # supplied requirements, kept distinct from readings
+tests/                # 1686 tests; conftest.py + helpers.py build throwaway repos
 ```
 
 Not built: comments (withdrawn, D-129), the Markdown report (CON-09), GitHub metadata and
-PR linkage (CON-16, CON-17), remote clone-and-cache (CON-35).
+PR linkage (CON-16, CON-17), remote clone-and-cache (CON-35), parallel release lines (CON-99 —
+intended, not deferred, D-090).
 
 ## 4. Data model sketch
 

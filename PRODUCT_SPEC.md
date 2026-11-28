@@ -62,8 +62,14 @@ registered by URL and cloned into a local cache; everything is then read with th
 Git layer.
 
 It must: register repositories → open a ticket → run operations that gather evidence across the
-set → accumulate that into one living document per ticket → let a person edit and approve it →
-freeze an immutable, versioned baseline.
+set → accumulate that into one living document per ticket → have that read into rule proposals →
+let a person **approve or reject each one** → freeze an immutable, versioned baseline.
+
+**Amended 2026-11-10 (D-043):** a person never *edits* the document. The body is machine-written
+always, and human input is a verdict per rule. Single authorship is what makes every sentence
+attributable, which product rule 3 requires. **Amended 2026-11-25 (D-129):** D-043's third form of
+human input, the comment, is withdrawn as out of MVP scope — a reviewer accepts or rejects, and
+nothing carries free-form critique into the next reading.
 
 **Every comparison is against the repository's default branch** (D-028), resolved per repository
 and never assumed to be `main`. This commits the MVP to **trunk-based development** — one mainline
@@ -93,7 +99,8 @@ freezes a version. The draft carries no authority — only a frozen version is p
 - Conservative change classification (feature, bug fix, refactor, configuration, API/schema change,
   test-only, unknown).
 - A Markdown report separating facts from interpretation.
-- Human review: edit, approve, reject — with reviewer, timestamp and rationale captured.
+- Human review: approve or reject **per rule** — with reviewer, timestamp and rationale captured.
+  Editing the document was removed by D-043; commenting was withdrawn by D-129.
 - SQLite persistence of repositories, proposals, evidence references and decisions.
 - Immutable, versioned approved baselines.
 - Comparison against the last approved baseline, including documentation-drift signals.
@@ -135,7 +142,7 @@ Taken verbatim from the roadmap; these are the MVP's definition of done.
    exist, a message is an unchecked quotation — and `unknown` is tagged where Constat cannot
    determine something, so "could not be read" never renders like "contributed nothing".
 4. The proposal is structured and understandable to both a developer and a business stakeholder.
-5. A human can edit, approve or reject a proposal.
+5. A human can approve or reject each rule proposal (D-043, D-129 — not edit, not comment).
 6. An approved baseline is stored with its source revisions and decision metadata; later work does
    not silently rewrite it.
 7. Automated tests cover the main workflow and the key historical-integrity rules.
@@ -187,7 +194,7 @@ Every claim in a report carries exactly one provenance type:
 | `ai_interpretation` | Generated explanation or impact assessment. | AI provider | ✅ |
 | `assumption` | Stated inference not backed by evidence. | Constat logic | ❌ no distinct producer |
 | `unknown` | Constat could not determine this. | — | ✅ |
-| `human_decision` | A reviewer's edit, approval or rejection. | Reviewer | ✅ |
+| `human_decision` | A reviewer's approval or rejection (no longer an edit — D-043). | Reviewer | ✅ |
 
 **The fourth column was added 2026-11-20 (D-094, CON-10).** Four of the seven have producers and
 three do not, and that is stated here rather than left for a reader to discover by grepping. A type

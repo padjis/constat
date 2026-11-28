@@ -1,6 +1,6 @@
 # The command loop, end to end
 
-Version 0.3 · 2026-11-21 · the commands as they exist today
+Version 0.4 · 2026-11-25 · the commands as they exist today
 
 This is the operational view: **what you actually type, who types it, and what happens when it
 refuses.** Only commands a person runs appear below — the MCP tools an agent calls in between are
@@ -24,14 +24,14 @@ flowchart TD
 
     DECIDE{"<b>A person decides, rule by rule</b><br/>reviewer — accept or reject"}
 
-    CIRCULATE["<b>constat review 402</b><br/>operator — the ticket page, carrying each proposal<br/>with its id, where the people who decide read it"]
+    CIRCULATE["<b>constat review 402</b><br/>operator — a page per proposal under decisions/to-review/,<br/>each carrying one rule and the cases it decides"]
 
     PUBLISH["<b>constat publish</b><br/>operator — the catalogue: the record of<br/>what was agreed (D-110)"]
 
     WAYS["<b>Not in an MCP client?</b><br/>constat ticket add 402, then either a provider<br/>reads it or constat rule submit --from does"]
     DISCARD["<b>What the reading discards</b><br/>an anchor naming a path not in the evidence ·<br/>a near-duplicate, flagged not merged ·<br/>code leaking into business prose"]
-    DOORS["<b>Two doors, and a model is behind neither</b><br/>constat rule accept 1 ·<br/>or commit a verdict on the circulated page, then<br/>constat review 402 --record-decisions"]
-    REWORKNOTE["<b>Reject means inconclusive, not wrong</b><br/>another pull request is expected · the critique<br/>itself is NOT carried into the next reading — CON-47/48"]
+    DOORS["<b>Two doors, and a model is behind neither</b><br/>constat rule accept 1 ·<br/>or write approved on that rule's own page, then<br/>constat review 402 --record-decisions"]
+    REWORKNOTE["<b>Reject means inconclusive, not wrong</b><br/>another pull request is expected · the critique<br/>itself is NOT carried into the next reading — out of scope, D-129"]
 
     SETUP -.- WORK
     WORK --> DOC --> CIRCULATE --> DECIDE
@@ -60,8 +60,8 @@ flowchart TD
 ```
 
 Four steps and a decision. **`review` comes before the decision and `publish` after it**, which is
-the distinction that matters: the ticket page is something you circulate to get a verdict, the
-catalogue page is the record of the verdicts already given. Everything else Constat can do is a
+the distinction that matters: the pages under `decisions/` are what you circulate to get a verdict,
+and `status.md` is the record of the verdicts already given. Everything else Constat can do is a
 question you ask of it, not a stage the work passes through — those are in
 [Any time](#any-time) below.
 
@@ -105,13 +105,21 @@ no rules were identified.
 | `git_pages` | `commit` | `signed_commit` | git checked the signature and was satisfied |
 
 An approval made by someone who never opens a terminal is therefore **better evidenced** than one
-made at the command line. The second door is reached by committing a verdict beside the published
-document and running `constat review 402 --record-decisions`; `--read-decisions` shows what
-Constat read without recording anything. Recording refreshes the catalogue page too, so the record
-never lags behind the decisions.
+made at the command line. The second door is reached by writing `approved` or `rejected` on
+**that rule's own page** — `decisions/to-review/402/26-….md`, one page per proposal, seeded once and
+never rewritten — committing it, and running `constat review 402 --record-decisions`;
+`--read-decisions` shows what Constat read without recording anything. Recording refreshes
+`status.md` too, so the record never lags behind the decisions.
+
+**A ticket's pages move when its last rule is decided**, from `decisions/to-review/` to
+`decisions/reviewed/`, so the target's own page tree shows what is still waiting (D-128). The cost
+is stated rather than hidden: a URL somebody pasted into a chat stops resolving. `index.md` always
+links to the current path.
 
 **There is no `accept` tool on any MCP surface**, and a test asserts the *live* tool list to keep it
-that way. A tick on the published page is inert on purpose — a checkbox carries no author.
+that way — which is also why acceptance cannot be packaged as a skill instead: a skill is prose
+telling a model to run a command it can already reach, and only a tool list is enforceable (D-132).
+A tick on the published page is inert on purpose — a checkbox carries no author.
 
 To tag an acceptance with a release, the name has to exist first:
 `constat release declare 2026.11` then `constat rule accept 1 --by you --release 2026.11`. A
@@ -143,7 +151,7 @@ None of these are stages in the loop. They are questions you ask of the catalogu
 | Command | Answers |
 | --- | --- |
 | `constat state` | what the product does now, and what is agreed but not yet shipped |
-| `constat publish` | the same picture, as a page the people the documentation is for can read |
+| `constat publish` | the same picture, as `status.md` plus a page per area, for the people the documentation is for |
 | `constat rule proposals` | everything awaiting a decision, across every ticket |
 | `constat rule show R-1` | one rule as the catalogue holds it |
 | `constat rule history R-1` | every accepted version of one rule, by citation or name |
@@ -154,6 +162,7 @@ None of these are stages in the loop. They are questions you ask of the catalogu
 | `constat release declare` / `release show` | names a set of agreed versions, and reports what was agreed for it |
 | `constat area list` | the declared areas, so two readings do not invent two names for one thing |
 | `constat config target <url>` | where `review` and `publish` write, set once instead of per command |
+| `read_catalogue_tool` / `read_rule_tool` | over MCP, so your agent can ask what is already documented without a reading (D-132) |
 
 ## Designed, not built
 
@@ -161,7 +170,7 @@ Named here so the diagram above is not read as a finished machine.
 
 | What | Ticket | Consequence today |
 | --- | --- | --- |
-| Comments carry the critique into the next reading | CON-47, CON-48 — blocked on CON-39 | A reviewer who disagrees with one sentence must reject the whole reading, and the substance of the objection is lost |
+| Comments carry the critique into the next reading | **withdrawn, D-129** — out of MVP scope | A reviewer who disagrees with one sentence must reject the whole reading, and the substance of the objection is lost. Permanently, not for now |
 | Closing a release puts its versions into effect | CON-86 | A release is a label on an acceptance. It decides nothing about current behaviour, which is verified against mainline |
 | Release lines in parallel | CON-99 | Shipping is answered against one mainline per repository |
 

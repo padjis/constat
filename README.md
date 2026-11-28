@@ -3,10 +3,17 @@
 > Constat turns software changes into evidence-backed, human-approved knowledge about how a
 > product behaves.
 
-**Status: pre-MVP.** Phase 1 and 2 of the original roadmap are done; the project then moved to a workspace model (D-027 to D-030). The CLI reads a local Git repository, resolves
-revisions, and reports file changes, commits and bounded diff evidence. It does **not** yet
-classify anything, produce a report, or support review and baselines — see
-[BACKLOG.md](BACKLOG.md) for what exists and what does not.
+**Status: the loop works end to end, on real repositories.** A ticket's changes are gathered across
+every registered repository, read into business rules by an agent over MCP or by a provider Constat
+calls itself, circulated as one page per rule, decided by a person — at a terminal or in a browser —
+and published as a catalogue of what was agreed. Decisions made on the published pages are
+attributed to the commit that made them, which the repository attests.
+
+It is still **early software**. [BACKLOG.md](BACKLOG.md) is what exists and what does not;
+[LIMITS.md](LIMITS.md) is what it cannot check and has not verified. Read the second one before
+trusting anything here.
+
+**New here?** [ABOUT.md](ABOUT.md) explains what this is for without the implementation.
 
 ## What problem this addresses
 
@@ -18,30 +25,34 @@ reviewable record of proposed changes and a trustworthy history of what was actu
 
 ## What makes Constat different
 
-- **Product-level view** — connect changes across several repositories to one capability or business
-  feature.
-- **Evidence first** — distinguish code facts, test results, requirements, AI interpretations and
-  human decisions.
-- **Governed evolution** — approved baselines are immutable; new AI output is a *proposal* until a
-  human reviews it.
-- **Release awareness** — preserve parallel release streams and show how behaviour evolves over time.
+- **Product-level view** — one ticket's changes are gathered across every registered repository, and
+  a rule describes the product rather than a commit.
+- **Evidence first** — an anchor must name a path really present in the evidence, or the rule is
+  discarded with the reason named. Code facts, AI interpretation, supplied requirements and human
+  decisions stay distinguishable.
+- **A model proposes, a person decides** — there is no accept tool on the MCP surface and a test
+  asserts the live tool list. Approved versions are immutable and rejections stay on the record.
+- **Better evidenced off the terminal** — a verdict written on the published page is attributed to
+  the commit that wrote it, which git attests and a signature can verify. A `--by` string is not.
+- **Release awareness** — intended, partly built: a release names a set of agreed versions.
+  Parallel release lines are CON-99, and the limit is stated below rather than implied away.
 
-## The MVP, in one sentence
+## The loop, in one sentence
 
-A local Python CLI that compares two revisions of one Git repository, assembles inspectable
-evidence, emits a structured change proposal, lets a human edit/approve/reject it, and stores the
-approved result as an immutable versioned baseline.
+A local Python CLI and MCP server that gathers what a ticket changed across your repositories,
+has it read into business rules with every claim anchored in that evidence, circulates one page per
+rule for a person to approve or reject, and publishes what was agreed as a durable catalogue.
 
-The MVP workflow:
-
-| Step | Name | What happens |
+| Step | What you type | What happens |
 | ---- | ---- | ------------ |
-| 1 | Select | Choose a local Git repository and either two revisions (what changed) or one (what it does now). |
-| 2 | Analyse | Collect changed files, commits, diff evidence and references. |
-| 3 | Propose | Produce a structured explanation of the possible behaviour change. |
-| 4 | Review | A human edits, approves or rejects the proposal. |
-| 5 | Baseline | Store the approved version without overwriting history. |
-| 6 | Compare later | Show what changed since the previous approved baseline. |
+| 1 | `constat repo add <path> --name <alias>` | Register the repositories. Read-only, once. |
+| 2 | `/mcp__constat__document 622` | Gather the ticket's evidence; your agent reads it and proposes rules. Nothing is accepted. |
+| 3 | `constat review 622` | Publish one page per proposed rule, where the people who decide read it. |
+| 4 | `approved` on that page, or `constat rule accept 1` | A person decides, rule by rule. |
+| 5 | `constat publish` | The catalogue: what the product does, by area, as agreed. |
+
+Rejected means *the evidence did not settle it*, not that the work was wrong — another pull request
+is expected, and `review` is run again.
 
 ## What Constat assumes about your branching model
 
@@ -73,6 +84,7 @@ justifies them. See [ARCHITECTURE.md](ARCHITECTURE.md) § "After the MVP".
 
 | File | Purpose |
 | ---- | ------- |
+| [ABOUT.md](ABOUT.md) | **What Constat is for, in business terms.** No commands, no architecture — start here if you arrived from a link. |
 | [PRODUCT_SPEC.md](PRODUCT_SPEC.md) | What Constat is, the MVP scope, acceptance criteria, non-negotiable product rules, open questions. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The smallest architecture that supports the MVP, and the shape to grow into later. |
 | [DECISIONS.md](DECISIONS.md) | Dated decision log. Why things are the way they are. |

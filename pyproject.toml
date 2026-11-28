@@ -51,7 +51,9 @@ ai = ["anthropic>=0.40"]
 constat = "constat.cli:main"
 
 [project.urls]
-Homepage = "https://tryconstat.com"
+# `tryconstat.com` was chosen in D-014 and never registered. The project is
+# reachable at a subdomain of the author's own domain instead.
+Homepage = "https://constat.padjinou.com"
 Source = "https://github.com/padjis/constat"
 
 # Discovered rather than listed. An explicit list was the CON-46 defect: it
