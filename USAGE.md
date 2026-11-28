@@ -108,6 +108,7 @@ you decide.
 | --- | --- | --- |
 | Set up | your terminal | `init`, `repo add`, `config reader mcp` |
 | Read | your agent | `gather_evidence`, `get_payload`, `submit_rules` |
+| Look up what is already documented | your agent | `read_catalogue_tool`, `read_rule_tool` |
 | Decide | your terminal | `rule proposals`, `rule accept --by <who>` |
 
 ```bash
@@ -154,8 +155,14 @@ Then ask in plain language:
 
 > Use constat to gather evidence for ticket 622 and propose the business rules it changed.
 
-Four tools — `gather_evidence`, `get_payload`, `submit_rules`, `list_rule_proposals`.
-**There is no accept tool and there will not be one** (D-055). The agent reads; you decide.
+Seven tools. The loop is `gather_evidence`, `get_payload`, `submit_rules`,
+`list_rule_proposals`; `baseline_area_tool` documents an area that no ticket changed; and
+`read_catalogue_tool` and `read_rule_tool` read the rules a person has already accepted, so an
+agent can answer "what do we already say about this?" without a document run (CON-129).
+
+**There is no accept tool and there will not be one** (D-055). The agent reads; you decide — and
+that absence is asserted against the live tool list in a test, which is why it cannot be a skill
+instead: a skill is prose telling a model to run a command it can already reach.
 
 ### With a provider
 

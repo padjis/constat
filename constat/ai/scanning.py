@@ -404,6 +404,39 @@ def scan_disclosure(body: str) -> tuple[DocumentFinding, ...]:
     return tuple(findings)
 
 
+def guard_read(body: str, *, accepted: bool = False) -> tuple[DocumentFinding, ...]:
+    """Scan something read out of the catalogue, and refuse unless accepted.
+
+    The fourth entry point, after the provider path (D-044), the export path
+    (D-047) and publication (D-095). A read tool on the MCP surface is another
+    front door, and D-045 said in terms that a gate covering only the first one
+    is decoration (CON-129).
+
+    **Credentials only, deliberately.** `scan_disclosure` exists for a page
+    published to a business audience: it refuses on hostnames, addresses and
+    described weaknesses. An accepted rule statement handed back to the agent
+    that will propose against it is not that — and the commercial detector
+    would refuse "a transfer above 500 euros is refused", which is this
+    project's own canonical example of a legitimate business rule (D-095).
+
+    Raises `PayloadRefused` for the reason the others raise: a caller who
+    forgets to check a boolean still returns the text.
+    """
+    findings = scan_document(body)
+    if findings and not accepted:
+        locations = "\n".join(f"  - {finding.describe()}" for finding in findings)
+        raise PayloadRefused(
+            f"refusing to return this: {len(findings)} possible credential(s) "
+            f"found in the catalogue.\n{locations}\n"
+            "Nothing has been returned. A credential in an accepted rule has "
+            "already been through a human decision, so this is worth fixing at "
+            "the source: remove it from the statement by revising the rule, "
+            "and rotate it. This gate knows known formats only — an empty "
+            "result is not a clean bill of health."
+        )
+    return findings
+
+
 def guard_publication(
     body: str, *, accepted: bool = False
 ) -> tuple[DocumentFinding, ...]:

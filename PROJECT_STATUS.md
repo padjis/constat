@@ -124,9 +124,36 @@ author's go-ahead.**
   step only because a test asserts they agree. That has now broken twice (D-117, and again at the
   `../../` climb in CON-125).
 
-**Next smallest task:** the misattribution above — apply `claims_another_ticket` to commit-message
-attribution as well as to branch-name attribution, with a test built from `e87c4764`'s real
-message. One function, one guard, one regression test.
+**CON-126 is closed (D-131).** The exclusion now applies to commit-message attribution and to the
+landed check. The rule is narrower than D-125's and not shared with it: a subject naming this ticket
+keeps the commit, otherwise the ticket named **first** wins — because a message leads with the work
+it does. **The first implementation was wrong and the live repository said so within minutes:**
+letting the subject arbitrate failed on `08775b44`, whose subject names no ticket at all and whose
+body opens "237feed-ai #631, the half #632's drain cannot fix". Live result: 632 goes from *pending,
+one commit, which was 631's* to *landed, four commits of its own*, three of 631's excluded and
+named; 630 drops 631's merge too. Exclusions are now reported on the landed path, where they were
+silently omitted — so an exclusion that changed the answer to "landed" was invisible, and "already
+landed" is the answer that stops anyone looking again.
+
+**CON-129 is closed (D-132).** `read_catalogue_tool` and `read_rule_tool` — accepted rules only,
+no proposal ids, nothing a model could mistake for a decision it may make. Both through
+`guard_read`, a fourth entry point to the scanner, unconditionally. **The gate was proved rather
+than assumed:** with it stubbed out, `read_catalogue` hands back a credential sitting in an accepted
+rule's statement, which is the check CON-123 taught — it shipped that defect twice by adding a field
+to what leaves without the scan reaching it. It is credentials only, because `scan_disclosure` would
+refuse *"a transfer above 500 euros is refused"*, D-095's own canonical example of a legitimate
+business rule. The tool list is seven and the test still asserts it exactly, which is the property
+that made the answer to *"can we implement the actions which cannot be used through mcp as skills?"*
+**no**: a skill is prose telling a model to run a command it can already reach, and that absence is
+only enforceable as a list.
+
+**Next smallest task:** two things are waiting on the author and nothing is waiting on me.
+Proposals **30–32** on `decisions/to-review/632` await a verdict, and **30's statement needs
+rejecting and re-proposing** — it ends *"because nothing else reaches it"*, which is leaked
+implementation. Behind those, the open question from CON-129's discussion: a CLI acceptance records
+`channel: cli, verification: asserted` with the name from git config, and **an agent running the
+same command writes an identical row** — so "no AI can accept" is enforced by the agent surface
+while the shell sits beside it. Needs a `D-` entry either way, because it touches product rule 4.
 
 ---
 

@@ -78,7 +78,12 @@ def json_of(result):
 class TestAcceptanceIsNotExposed:
     """The test this file exists for."""
 
-    def test_the_tool_list_is_exactly_the_four(self, home: str):
+    def test_the_tool_list_is_exactly_what_is_declared(self, home: str):
+        """Was "exactly the four". It is seven since CON-129 added two
+        read-only tools, and the property is unchanged: the live list and the
+        declared list must agree, so a tool added by a decorator anywhere
+        shows up here rather than quietly.
+        """
         server = build_server(home)
         names = sorted(t.name for t in asyncio.run(server.list_tools()))
         assert names == sorted(EXPOSED_TOOLS)

@@ -151,6 +151,53 @@ def claims_another_ticket(message: str, reference: str) -> str | None:
     return None
 
 
+def claimed_before_this_one(message: str, reference: str) -> str | None:
+    """The other ticket a commit found *by message* really belongs to (CON-126).
+
+    The narrower sibling of `claims_another_ticket`, and it has to be narrower
+    because the two paths rest on different strength of evidence. A branch
+    carries whatever it was cut from, so there any mention of another ticket is
+    enough and over-excluding is the accepted cost (D-125). A commit that names
+    this ticket is strong evidence, and excluding it on any other mention would
+    drop "Fix the crash for #622 / regression from #612" from 622 — the silent
+    error D-125 chose against, because under-excluding is visible and
+    over-excluding is not.
+
+    Two rules, in order, both read off how people actually write commits:
+
+    1. **The subject naming this ticket settles it.** A subject is where a
+       commit says what it is. "Fix #622 and #630 in one pass" belongs to both
+       and is kept for both.
+    2. **Otherwise, whoever is named first wins.** A message leads with the
+       work it does and refers to other tickets afterwards, so a ticket named
+       before this one is the one the commit belongs to.
+
+    The two live cases this was found on, both in one repository:
+
+    - `Merge feat/631-… for 631`, whose body explains the half of #631 that
+       "#632's drain cannot fix". 631 is named first; 632 is a reference.
+    - `Stop offering the owned-article system tag as a followable interest`,
+       whose subject names nothing at all and whose body opens "237feed-ai
+       #631, the half #632's drain cannot fix". Rule 2 is what catches this
+       one, and rule 1 alone would not have.
+
+    Without this, `document 632` returned 631's work and nothing else, and
+    rules for 632 would have been anchored to 631's files — wrong evidence,
+    which product rule 2 exists to prevent.
+    """
+    subject = message.split("\n", 1)[0]
+    mine = re.compile(reference_pattern(reference))
+    if mine.search(subject):
+        return None
+
+    for match in NAMES_A_TICKET.finditer(message):
+        named = next(group for group in match.groups() if group)
+        # The first ticket named anywhere. If it is ours, the commit is ours;
+        # if it is somebody else's, this one is a reference in their prose.
+        return None if mine.search(named) else named
+    return None
+
+
 def _message(repo: Repository, sha: str) -> str:
     """A commit's subject and body, for attribution only."""
     result = run_git(["show", "-s", "--format=%s%n%b", sha], cwd=repo.root)
@@ -263,13 +310,22 @@ def find_ticket_commits(
     )
     excluded += ours
     for sha, subject in theirs:
-        if sha not in collected:
-            collected[sha] = TicketCommit(
-                sha=sha,
-                subject=subject,
-                attribution=Attribution.COMMIT_MESSAGE,
-                found_on=_refs_containing(repo, sha),
-            )
+        if sha in collected:
+            continue
+        # The same exclusion as step 1, by the narrower rule (CON-126). The
+        # commit named this ticket, so it takes more than a mention to
+        # override that — see `claimed_before_this_one` for why the two steps
+        # cannot share one rule.
+        other = claimed_before_this_one(_message(repo, sha), reference)
+        if other is not None:
+            claimed_elsewhere.setdefault(sha, (sha, subject, other))
+            continue
+        collected[sha] = TicketCommit(
+            sha=sha,
+            subject=subject,
+            attribution=Attribution.COMMIT_MESSAGE,
+            found_on=_refs_containing(repo, sha),
+        )
 
     own = tuple(sorted(set(excluded)))
 
@@ -290,6 +346,17 @@ def find_ticket_commits(
         _log(repo, [mainline, "-E", f"--grep={pattern}"])
     )
     own = tuple(sorted(set(excluded) | set(landed_own)))
+    # The same grep, so the same exclusion (CON-126). A ticket reported as
+    # *landed* on the strength of another ticket's commit is the same wrong
+    # answer as a pending one, and it is the worse of the two to find later:
+    # "already landed" is what stops anyone looking again.
+    for sha, subject in landed:
+        other = claimed_before_this_one(_message(repo, sha), reference)
+        if other is not None:
+            claimed_elsewhere.setdefault(sha, (sha, subject, other))
+    landed = [
+        (sha, subject) for sha, subject in landed if sha not in claimed_elsewhere
+    ]
     if landed:
         return TicketMatch(
             repository_alias=alias,
@@ -305,6 +372,11 @@ def find_ticket_commits(
             ),
             branches=named_branches,
             excluded_own_commits=own,
+            # Reported here too (CON-126). It was omitted on this path only,
+            # so an exclusion that changed the answer from "pending with
+            # somebody else's commit" to "landed" was invisible — and silence
+            # is what CON-121's third property exists to prevent.
+            claimed_by_another=tuple(claimed_elsewhere.values()),
             )
 
     # Constat's own merge is not evidence that a ticket exists either. A

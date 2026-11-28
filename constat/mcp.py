@@ -55,7 +55,14 @@ from .ai.guidance import (
 )
 from .ai import as_dict
 from .errors import ConstatError
-from .operations import baseline_area, export_payload, gather, submit_reply
+from .operations import (
+    baseline_area,
+    export_payload,
+    gather,
+    read_catalogue,
+    read_rule,
+    submit_reply,
+)
 from .store import Catalogue, RuleProposals, Workspace
 
 SERVER_NAME = "constat"
@@ -72,6 +79,14 @@ list_rule_proposals shows what is awaiting review.
 Start with gather_evidence whether or not the ticket exists. A reference no
 repository knows is refused rather than opened, so a refusal there means the
 reference is wrong — report it rather than retrying.
+
+Two tools read the catalogue outside that loop, for when you need to know what
+the product is already documented to do: read_catalogue_tool lists the rules a
+person has accepted, by area, and read_rule_tool gives one of them in full —
+its cases, the exact user-visible text it quotes, and the paths it is anchored
+to. Reach for the second before proposing a revision: accepting one *rewrites*
+a rule's examples, so a revision that does not mention them deletes cases
+somebody already agreed to.
 
 There is a second way in, for an area that has no ticket because nothing
 changed: baseline_area_tool stores a reading of how an area already behaves.
@@ -243,6 +258,69 @@ def build_server(workspace_home: str | None = None):
                     ),
                 }
             )
+
+        return _anticipated(run)
+
+    @server.tool(
+        description=(
+            "The rules a person has already accepted — the catalogue. Pass an "
+            "area to narrow it; omit it for everything, with the list of areas "
+            "alongside. Accepted rules only: nothing here is awaiting a "
+            "decision and nothing here can be decided."
+        )
+    )
+    def read_catalogue_tool(area: str | None = None) -> str:
+        """Read what the product is already documented to do."""
+
+        def run() -> str:
+            with Workspace.open(workspace_home) as workspace:
+                found = read_catalogue(workspace, area)
+                return _text(
+                    {
+                        "area": found.area,
+                        "areas": list(found.areas),
+                        "rules": list(found.rules),
+                        "note": (
+                            "Accepted rules. An area with no rule here is not "
+                            "a statement that it has none — it is one nobody "
+                            "has documented yet."
+                        ),
+                    }
+                )
+
+        return _anticipated(run)
+
+    @server.tool(
+        description=(
+            "One accepted rule in full, by its citation — `R-13`: what it "
+            "says, the cases it decides, the exact user-visible text it "
+            "quotes, and the paths it is anchored to with what grounded each "
+            "one. Use it before proposing a revision, so the revision keeps "
+            "what a person already accepted."
+        )
+    )
+    def read_rule_tool(citation: str) -> str:
+        """Read one rule and the evidence it rests on."""
+
+        def run() -> str:
+            with Workspace.open(workspace_home) as workspace:
+                found = read_rule(workspace, citation)
+                if found is None:
+                    # Absent, not empty. Returning an empty rule would read as
+                    # "this rule says nothing", which is a claim.
+                    return _text(
+                        {
+                            "citation": citation,
+                            "found": False,
+                            "note": (
+                                f"No rule answers to {citation!r}. That is not "
+                                "a rule with nothing in it — there is no such "
+                                "rule. `read_catalogue_tool` lists what there "
+                                "is."
+                            ),
+                        }
+                    )
+                return _text({"found": True, **found})
 
         return _anticipated(run)
 
@@ -544,6 +622,13 @@ EXPOSED_TOOLS = (
     "submit_rules",
     "list_rule_proposals",
     "baseline_area_tool",
+    # Read-only, added by CON-129. "Not on MCP" had been covering three
+    # unrelated reasons — a person must decide, it writes outside the
+    # workspace, and nobody got round to it — and these were the third group.
+    # They return accepted rules and nothing else: no proposal id, no queue,
+    # nothing a model could mistake for a decision it is allowed to make.
+    "read_catalogue_tool",
+    "read_rule_tool",
 )
 
 EXPOSED_PROMPTS = ("document", "review", "baseline")

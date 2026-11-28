@@ -8,6 +8,113 @@ Format: `## D-NNN · YYYY-MM-DD · Title` → **Decision**, **Context**, **Conse
 
 ---
 
+## D-132 · 2026-11-25 · The catalogue is readable over MCP, and a read is a front door
+
+**Decision.** Two read-only tools: `read_catalogue_tool` lists the rules a person has accepted, by
+area, and `read_rule_tool` returns one in full — its behaviours, its cases, the exact user-visible
+text it quotes, and the paths it is anchored to with what grounded each one. Accepted rules only:
+no proposal ids, no queue, nothing a model could mistake for a decision it may make.
+
+Both pass through `guard_read`, a fourth entry point to the scanner, **unconditionally** — not only
+when a provider is configured.
+
+They write nothing, not even an override record.
+
+**Context.** From *"can we implement the actions which cannot be used through mcp as skills?"*,
+answered no. A skill is one vendor's instruction-packaging format where MCP is the protocol
+(D-045), and D-055's absence of an `accept` tool is enforceable only *as a tool list*: a skill
+telling a model to run `constat rule accept 1` with the shell it already has is the same act behind
+a weaker guard.
+
+Asking it was useful because it exposed that "not on MCP" had been covering three unrelated
+reasons, and only one of them is a principle:
+
+1. **A person must decide** — `rule accept`, `reject`, `retire`. Never exposed, by any mechanism.
+2. **It writes outside the workspace** — `review`, `publish` (D-058).
+3. **Nobody got round to it** — everything read-only.
+
+This is the third group, and the gap was narrower than it first looked: `get_payload` already
+carries the catalogue (D-098), so a reading sees it *during* a document run. Outside one, an agent
+asked "what do we already say about retention" had no way to find out — and a reading that cannot
+see the catalogue proposes duplicates (D-050).
+
+**Consequences.**
+
+**`guard_read` is credentials only, deliberately.** `scan_disclosure` exists for a page published
+to a business audience and refuses on hostnames, addresses and described weaknesses; its commercial
+detector would refuse "a transfer above 500 euros is refused", which D-095 names as this project's
+own canonical example of a legitimate business rule. An accepted rule handed back to the agent that
+will propose against it is not a published page.
+
+**The gate was proved rather than assumed.** With `guard_read` stubbed out, `read_catalogue` returns
+a credential sitting in an accepted rule's statement. CON-123 shipped this defect twice — a field
+added to what leaves, without the scan reaching it — so it is now checked by stubbing the gate and
+watching the leak before the gate is kept.
+
+**Paths are included, and that does not contradict D-115.** That decision took file paths off
+*published business pages*. The audience here is the reading that will propose against the rule, and
+an anchor without its path tells it nothing. `grounded_in` comes too, so it can tell a rule read
+from a ticket's own changes from one grounded in mainline (D-072).
+
+**Nothing is recorded.** An export records a run when a human accepted findings, because the payload
+then left and that acceptance is an event. Here the same acceptance is reported to the caller and
+the read is repeatable, so a run row would be an event with no decision in it.
+
+**The tool list is seven and the test still asserts it exactly**, so the absence of `accept` cannot
+be lost quietly — the property that made the answer to the original question "no".
+
+**Status.** accepted
+
+---
+
+## D-131 · 2026-11-25 · A commit found by message is excluded by what is named *first*
+
+**Decision.** `find_ticket_commits` applies an exclusion to commit-message attribution and to the
+landed check, not only to branch-name attribution. The rule is **narrower** than the branch one and
+deliberately not shared with it:
+
+1. **The subject naming this ticket settles it.** `Fix #622 and #630 in one pass` belongs to both
+   and is kept for both.
+2. **Otherwise the ticket named first wins.** A message leads with the work it does and refers to
+   other tickets afterwards, so a ticket named before this one is the one the commit belongs to.
+
+Exclusions are reported on the landed path too, which they were not.
+
+**Context.** D-125 built this exclusion for branch-name attribution and left the sibling path
+without it. Found by running the product: `document 632` returned exactly one commit and it was
+**631's merge**, mentioning `#632` only in prose about what 631 fixes that "632's drain cannot fix".
+Rules for 632 would have been anchored to 631's files — wrong evidence, which product rule 2 exists
+to prevent and which is worse than a wrong summary.
+
+**Why the two paths cannot share one rule.** A branch carries whatever it was cut from, so there
+*any* mention of another ticket is enough, and over-excluding is the accepted cost. A commit that
+names this ticket is strong evidence, and excluding it on any other mention would drop `Fix the
+crash for #622 / Fixes the regression from #612` from 622's evidence. D-125 chose that error
+direction on purpose: **under-excluding is visible, over-excluding is silent.**
+
+**Why "first named" and not "the subject".** The first implementation let the subject arbitrate and
+was wrong on the second live case within minutes: `Stop offering the owned-article system tag as a
+followable interest` names no ticket in its subject at all, and its body opens "237feed-ai #631, the
+half #632's drain cannot fix". A subject-only rule keeps that for 632. Ordering catches it, and rule
+1 keeps ordering from eating the genuinely-both case.
+
+**Consequences.** On the live repository 632 goes from *pending, one commit, which was 631's* to
+*landed, four commits of its own*, with three of 631's excluded and named. 630 drops 631's merge
+too. Nothing was lost: every excluded commit is still attributed to the ticket it belongs to.
+
+**It remains a heuristic, and still reports itself.** `NAMES_A_TICKET` sees `#631`, `feat/631-` and
+`ABC-123` and nothing else — a subject saying "631's work" in prose is invisible to it, which a test
+records rather than hides. The narrowness is the point: a message says "30 days" and "22,100
+articles" far more often than it names a ticket.
+
+One cost: the message path now reads each candidate commit's full message, one `git show -s` per
+candidate, where it previously had only the subject. Candidates are the commits matching a ticket
+grep, so this is a handful per repository.
+
+**Status.** accepted
+
+---
+
 ## D-130 · 2026-11-25 · A decision page carries the rule's examples, and says its effect in two lines
 
 **Decision.** `Awaiting` carries the proposal's examples to the target, and a decision page renders

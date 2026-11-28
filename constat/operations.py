@@ -41,7 +41,7 @@ from .ai import (
 from .ai import MCP_READER_NOTE
 from .ai.redaction import scrub_message
 from .ai import resolve as resolve_provider
-from .ai.scanning import DocumentFinding, guard_publication
+from .ai.scanning import DocumentFinding, guard_publication, guard_read
 from .errors import PublishRecordFailed
 from .publish import Awaiting, AREA_PREFIX, AREAS_DIRECTORY, TICKETS_DIRECTORY, INDEX_REFERENCE, STATE_REFERENCE, is_generated, PublishedRef, Target
 from .publish.decisions import (
@@ -788,14 +788,20 @@ def render(
             # heuristic and a reader must be able to disagree with it
             # (CON-121).
             lines.append("")
+            # Two ways in, so the sentence cannot blame the branch for both
+            # (CON-126). A commit found by *message* was never carried by a
+            # branch, and saying it was would send a reader looking at the
+            # wrong thing.
             lines.append(
-                f"{len(claimed)} commit(s) excluded: carried by this ticket's "
-                "branch but naming another ticket — "
+                f"{len(claimed)} commit(s) excluded as another ticket's work — "
                 + ", ".join(
                     f"`{sha[:12]}` ({other})" for sha, _subject, other in claimed
                 )
-                + ". A branch cut from an integration branch inherits its "
-                "unmerged work; this is that work, not this ticket's."
+                + ". Either this ticket's branch carried them, which happens "
+                "when it was cut from an integration branch holding unmerged "
+                "work, or their subject says they belong to that ticket and "
+                "this one is named only in passing. The rule is a heuristic, "
+                "which is why each one is named here."
             )
 
         own = finding.match.excluded_own_commits
@@ -1086,6 +1092,141 @@ class ExportResult:
     run_id: int | None = None
     """Set only when a run was recorded — an export that found nothing to
     accept made no decision, and so is not an event."""
+
+
+@dataclass(frozen=True)
+class CatalogueRead:
+    """The accepted rules, cleared to leave the process (CON-129)."""
+
+    rules: tuple[dict, ...]
+    areas: tuple[str, ...]
+    area: str | None = None
+    scan_findings: tuple[DocumentFinding, ...] = ()
+
+
+def read_catalogue(
+    workspace: Workspace,
+    area: str | None = None,
+    accept_scan_findings: bool = False,
+) -> CatalogueRead:
+    """The accepted rules, for something outside this process to read (CON-129).
+
+    **A front door, and treated as one.** D-045 named two — the provider path
+    and the export — and warned that a gate covering only the first is
+    decoration. What reads this is outside Constat, so `guard_read` runs
+    unconditionally rather than only when a provider is configured: by the time
+    this has returned, it has left.
+
+    Why it exists: `get_payload` carries the catalogue, so a reading already
+    sees it — but only *during* a document run. Outside one, an agent asked
+    "what do we already say about retention" had no way to find out, and a
+    reading that cannot see the catalogue proposes duplicates (D-050).
+
+    **It cannot decide anything and returns nothing that would let it.** No
+    proposal ids, no queue, no decision verbs. Accepted rules only: the record
+    of what a person already agreed to. The queue is `list_rule_proposals`, and
+    deciding is the command line.
+
+    Writes nothing, ever — not even an override record. An export records one
+    because a human accepted findings for a payload that then left; here the
+    same acceptance is reported to the caller and the read is repeatable, so a
+    run row would be an event with no decision in it.
+    """
+    rules = known_rules(workspace)
+    if area is not None:
+        wanted = area.strip().casefold()
+        rules = tuple(
+            rule for rule in rules
+            if (rule.area or "").strip().casefold() == wanted
+        )
+
+    shown = tuple(
+        {
+            "citation": f"R-{rule.rule_id}",
+            "name": rule.name,
+            "statement": rule.statement,
+            "area": rule.area,
+            "examples": [
+                {"situation": situation, "outcome": outcome}
+                for situation, outcome in rule.examples
+            ],
+        }
+        for rule in rules
+    )
+
+    # Scanned as the text it is about to become, because that is what leaves.
+    scan_findings = guard_read(
+        "\n".join(
+            part
+            for rule in shown
+            for part in (
+                rule["name"],
+                rule["statement"],
+                *(e["situation"] for e in rule["examples"]),
+                *(e["outcome"] for e in rule["examples"]),
+            )
+            if part
+        ),
+        accepted=accept_scan_findings,
+    )
+
+    return CatalogueRead(
+        rules=shown,
+        areas=tuple(Catalogue(workspace).areas()),
+        area=area,
+        scan_findings=scan_findings,
+    )
+
+
+def read_rule(
+    workspace: Workspace, citation: str, accept_scan_findings: bool = False
+) -> dict | None:
+    """One accepted rule in full, with the evidence it rests on (CON-129).
+
+    `None` when no rule answers to that citation — absent, not empty, and the
+    caller has to say which.
+
+    The anchors come with `grounded_in`, so a reader can tell a rule read from
+    a ticket's own changes from one grounded in mainline (D-072). Paths are
+    included: this is the technical view, and the audience is the agent that
+    will propose against it — the separation D-115 drew is about *published
+    business pages*, not about what a reading is allowed to see.
+    """
+    rule = Catalogue(workspace).find(citation)
+    if rule is None:
+        return None
+
+    shown = {
+        "citation": rule.ref,
+        "name": rule.name,
+        "statement": rule.statement,
+        "area": rule.area,
+        "behaviours": [b.description for b in rule.behaviours],
+        "examples": [
+            {"situation": e.situation, "outcome": e.outcome} for e in rule.examples
+        ],
+        "messages": [{"ref": m.ref, "text": m.text} for m in rule.messages],
+        "anchors": [
+            {
+                "path": a.path_glob,
+                "repository": a.repository_alias,
+                "grounded_in": a.grounded_in,
+            }
+            for a in rule.anchors
+        ],
+    }
+
+    guard_read(
+        "\n".join(
+            [rule.name, rule.statement]
+            + [b.description for b in rule.behaviours]
+            + [m.text for m in rule.messages]
+            + [e.situation for e in rule.examples]
+            + [e.outcome for e in rule.examples]
+        ),
+        accepted=accept_scan_findings,
+    )
+    return shown
 
 
 def export_payload(
