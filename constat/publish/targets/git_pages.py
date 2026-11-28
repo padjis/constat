@@ -226,22 +226,40 @@ def _iso(epoch: str) -> str | None:
 
 
 def _context(item: Awaiting) -> str:
-    """One proposal's prompt: what is being decided, then the line to write on.
+    """What is being decided: the statement, and the cases it decides.
 
-    The context is **indented**, which `parse` already skips — the same
-    mechanism that keeps the template's worked examples from arriving as
-    decisions nobody made. So a reviewer reads and writes in one place, and
-    nothing Constat wrote here is ever read back as a verdict.
+    A statement is one sentence, and the example is the case that tells a
+    reviewer whether they agree with it (CON-127). They were stored and shown
+    by `rule proposals` and never reached the page the verdict is written on.
 
     A revision shows both statements. "Is this a change, and is the change
     right" is the reviewer's whole question, and it cannot be answered from
     the new statement alone (CON-120).
+
+    Nothing here can be read back as a verdict: `parse` only reads below the
+    `## Decisions` heading, and this sits above it.
     """
     if item.previous is None:
-        return f"**NEW** — {item.statement}\n"
-    # Both statements, because "is this a change, and is the change right" is
-    # the reviewer's whole question and the new one alone cannot answer it.
-    return f"**WAS** — {item.previous}\n\n**NOW** — {item.statement}\n"
+        lines = [f"**It says:** {item.statement}"]
+    else:
+        lines = [
+            f"**It changes a rule.** It said: {item.previous}",
+            "",
+            f"**It would now say:** {item.statement}",
+        ]
+
+    if item.examples:
+        lines += [
+            "",
+            "| In this situation | This happens |",
+            "| --- | --- |",
+        ]
+        for situation, outcome in item.examples:
+            # Pipes would break the row and a newline would break the table.
+            clean = lambda text: text.replace("|", "\\|").replace("\n", " ")
+            lines.append(f"| {clean(situation)} | {clean(outcome)} |")
+
+    return "\n".join(lines) + "\n"
 
 
 class GitPages:

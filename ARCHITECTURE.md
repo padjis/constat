@@ -188,16 +188,17 @@ the work, which is why the ticket stays open and the next `gather_evidence` pick
 commits. That is the feedback loop, and the evidence half of it works today — a second round reads
 the new commits and proposes against them.
 
-**The critique half does not exist yet, and the diagram says so rather than implying otherwise.** A
+**The critique half does not exist, and the diagram says so rather than implying otherwise.** A
 rejection records that someone said no; nothing carries *what they said* into the next reading.
 D-036 called for commentary as first-class storage, attached to specific rules rather than to the
-document, and that is CON-47 with CON-48 behind it — both unbuilt, both blocked on CON-39's anchor
-model. Until they land, two things follow:
+document, and that was CON-47 with CON-48 behind it — **withdrawn as out of MVP scope on 2026-11-25
+(D-129)**, along with CON-39's anchor model. So the two things below are not "until they land": they
+are the shape of the product.
 
 - **A reviewer who disagrees with one sentence must reject the whole reading.** Constat offers
   accept or reject and nothing between, so the disagreement is recorded as "inconclusive" and the
-  substance of it is lost. CON-47 calls this the critical path for the review loop, not merely a
-  regeneration concern.
+  substance of it is lost. The rejection's reason field is the only channel, and it attaches to the
+  whole proposal rather than to the sentence (D-129).
 - **Rework is a fresh reading, not a revision.** The re-run produces *new* rule proposals; the
   rejected one stays frozen in history beside them. That is deliberate — a recorded decision is
   append-only, and `rule retire` is how a rule stops describing the product — but it means the loop
@@ -343,7 +344,7 @@ constat/
 tests/                # 697 tests; conftest.py + helpers.py build throwaway repos
 ```
 
-Not built: comments (CON-39, CON-47, CON-48), the Markdown report (CON-09), GitHub metadata and
+Not built: comments (withdrawn, D-129), the Markdown report (CON-09), GitHub metadata and
 PR linkage (CON-16, CON-17), remote clone-and-cache (CON-35).
 
 ## 4. Data model sketch

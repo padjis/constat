@@ -89,9 +89,24 @@ justifies them. See [ARCHITECTURE.md](ARCHITECTURE.md) § "After the MVP".
 
 ## Getting started
 
-Requires Python 3.11 or newer. One runtime dependency, Pydantic, for schema validation of
-persisted records (D-026). Two optional extras: `mcp` for the agent surface, `ai` for a provider
+Requires Python 3.11 or newer and `git`. One runtime dependency, Pydantic, for schema validation
+of persisted records (D-026). Two optional extras: `mcp` for the agent surface, `ai` for a provider
 Constat calls itself. Neither is needed for the evidence pipeline.
+
+On Linux, one command:
+
+```bash
+./install.sh                       # a .venv of its own, with the agent surface
+./install.sh --extras dev,mcp      # add pytest, to run the suite
+./install.sh --help
+```
+
+It checks Python and `git` **before** writing anything, installs nothing globally, never calls
+`sudo`, and verifies the result by running `constat --version` rather than trusting that `pip`
+exited zero — which is the exact failure CON-46 was: a wheel missing every subpackage while the
+editable install kept importing from the working tree. Re-running it is safe.
+
+Or by hand, which is all the script does:
 
 ```bash
 python3 -m venv .venv
@@ -104,7 +119,9 @@ constat --version
 you get `pip: command not found` on a system with no global pip — NixOS, for instance — and
 `constat: command not found` everywhere. The alternative is to spell out `.venv/bin/pip` and
 `.venv/bin/constat`. An MCP config always needs the absolute path, because your client has neither
-your `PATH` nor an activated venv.
+your `PATH` nor an activated venv. **The installer cannot do this for you** — a script runs in a
+child shell, so nothing it does to `PATH` survives it. It prints the absolute path and says so,
+rather than appearing to have set it.
 
 Then the whole loop, with an agent doing the reading:
 

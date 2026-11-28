@@ -793,12 +793,17 @@ class TestTheCommandLine:
         assert "Reading a target twice is safe" in out
 
 
-def _awaiting(id: str, previous: str | None = None) -> Awaiting:
+def _awaiting(
+    id: str,
+    previous: str | None = None,
+    examples: tuple[tuple[str, str], ...] = (),
+) -> Awaiting:
     return Awaiting(
         id=id,
         name=f"rule-{id}",
         statement=f"A statement for {id}.",
         previous=previous,
+        examples=examples,
     )
 
 
@@ -911,8 +916,8 @@ class TestAPagePerProposal:
         )
 
         body = self._file(tmp_path, wiki, "revision", "7")
-        assert "**WAS** — The old statement." in body
-        assert "**NOW** — A statement for 7." in body
+        assert "It said: The old statement." in body
+        assert "**It would now say:** A statement for 7." in body
 
     def test_a_new_rule_says_so_rather_than_showing_an_empty_before(
         self, tmp_path, wiki
@@ -922,8 +927,75 @@ class TestAPagePerProposal:
         )
 
         body = self._file(tmp_path, wiki, "new", "7")
-        assert "**NEW** — A statement for 7." in body
-        assert "**WAS**" not in body
+        assert "**It says:** A statement for 7." in body
+        assert "It said:" not in body
+
+    def test_the_examples_reach_the_page_the_verdict_is_written_on(
+        self, tmp_path, wiki
+    ):
+        """Asked for in those words: *I do not see example for rules in the
+        decision.* They were stored since CON-80 and shown by `rule
+        proposals`, and the one page where a reviewer has to judge the rule
+        did not carry them. A statement is one sentence; the example is the
+        case that says whether you agree with it."""
+        GitPages(str(wiki)).publish(
+            REFERENCE, BODY,
+            awaiting=(
+                _awaiting(
+                    "7",
+                    examples=(
+                        ("An upload of 64 MB", "Refused, and nothing is processed"),
+                        ("An upload of 2 MB", "Accepted"),
+                    ),
+                ),
+            ),
+        )
+
+        body = self._file(tmp_path, wiki, "examples", "7")
+        assert "| In this situation | This happens |" in body
+        assert "| An upload of 64 MB | Refused, and nothing is processed |" in body
+        assert "| An upload of 2 MB | Accepted |" in body
+
+    def test_a_proposal_with_no_examples_shows_no_table(self, tmp_path, wiki):
+        """An empty table heading would read as "there are no cases", which is
+        a claim. Absent says nothing, which is the honest answer."""
+        GitPages(str(wiki)).publish(
+            REFERENCE, BODY, awaiting=(_awaiting("7"),)
+        )
+
+        body = self._file(tmp_path, wiki, "no-examples", "7")
+        assert "In this situation" not in body
+
+    def test_a_pipe_in_an_example_does_not_break_the_table(
+        self, tmp_path, wiki
+    ):
+        """A statement is free text written by a model, and a pipe would split
+        the row into the wrong columns."""
+        GitPages(str(wiki)).publish(
+            REFERENCE, BODY,
+            awaiting=(
+                _awaiting("7", examples=(("A | B", "C"),)),
+            ),
+        )
+
+        body = self._file(tmp_path, wiki, "pipe", "7")
+        assert r"| A \| B | C |" in body
+
+    def test_the_examples_are_not_read_back_as_verdicts(self, tmp_path, wiki):
+        """They sit above the `## Decisions` heading, which is what keeps
+        everything Constat writes out of the results."""
+        target = GitPages(str(wiki))
+        target.publish(
+            REFERENCE, BODY,
+            awaiting=(
+                _awaiting("7", examples=(("7: approved", "8: rejected"),)),
+            ),
+        )
+
+        read = target.read_decisions(REFERENCE)
+
+        assert read.decisions == ()
+        assert read.unreadable == ()
 
     def test_the_context_is_never_read_as_a_verdict(self, tmp_path, wiki):
         """It sits above the `## Decisions` marker, which `parse` does not
@@ -1016,6 +1088,39 @@ class TestAPagePerProposal:
 
         assert "--record-decisions" in str(raised.value)
         assert "Nothing has been published" in str(raised.value)
+
+    def test_a_credential_in_an_example_cannot_reach_the_page(
+        self, tmp_path, wiki, workspace
+    ):
+        """The CON-123 defect, one field earlier. An example travels to the
+        target as `Awaiting` data the target renders itself, so the scan has
+        to read it from the moment it is carried — not after someone finds out
+        it was not."""
+        from constat.ai.scanning import PublicationRefused
+        from constat.operations import publish_document
+
+        from constat.models import Example
+
+        reading = a_reading(name="leaky-example")
+        record(
+            workspace,
+            reading.model_copy(
+                update={
+                    "examples": (
+                        Example(
+                            situation=(
+                                "A request carrying "
+                                "ghp_01234567890123456789012345678901234567"
+                            ),
+                            outcome="Accepted",
+                        ),
+                    )
+                }
+            ),
+        )
+
+        with pytest.raises(PublicationRefused):
+            publish_document(workspace, REFERENCE, GitPages(str(wiki)))
 
     def test_two_proposals_are_decided_in_two_commits(self, tmp_path, wiki):
         """What a decision per rule means in history: the commit carrying a

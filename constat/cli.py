@@ -69,6 +69,7 @@ from .operations import (
     submit_reply,
 )
 from .publish import GitPages
+from .publish.decisions import folder_for
 from .tickets import TicketStatus, find_ticket_commits
 from .git import (
     compare_revisions,
@@ -348,7 +349,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Write the ticket's stored document to a documentation target, so "
             "the people who decide about a rule can read it where they work "
             "(CON-107). The page carries each rule proposal with its id, and "
-            "`decisions/<REF>/<N>.md` — one page per proposal — is where a "
+            "`decisions/to-review/<REF>/<N>-<name>.md` — one page per "
+            "proposal — is where a "
             "reviewer writes a verdict. What lands is exactly what "
             "`review --show` prints — "
             "nothing is re-rendered here, and circulating a document approves "
@@ -2621,8 +2623,8 @@ def _run_review(args: argparse.Namespace) -> int:
         print(
             f"\ncirculated for review — {waiting} proposal(s) on this page "
             "await a decision. Each has its own page under "
-            f"`decisions/{args.reference}/`, where a reviewer writes one line "
-            "and commits; record what they wrote "
+            f"`{folder_for(args.reference)}/`, where a reviewer writes one "
+            "line and commits; record what they wrote "
             f"with `constat review {args.reference} --record-decisions`. Or "
             "decide here with `constat rule accept <ID>`."
         )

@@ -85,25 +85,20 @@ prose is a decision somebody believes was recorded.
 TEMPLATE = """# {proposal} — {name}
 
 {context}
-Write your decision on the line below, replacing the blank after the colon
-with `approved` or `rejected`, and commit. A reason is optional:
+**To decide:** replace the blank after `{proposal}:` at the bottom with
+`approved` or `rejected`, and commit. A reason is optional, and worth writing
+on a rejection:
 
     {proposal}: rejected — this is not what we agreed
 
-**Do not write your name.** Who decided is taken from the commit that added
-the line, which the repository attests and a typed name does not. Sign the
-commit if you want it verifiable rather than merely attributed.
-
-A rejection means *inconclusive* — the evidence did not settle it — not that
-the rule is wrong (D-036).
-
-Nothing here takes effect on its own. Someone reads these back with
-`constat review {reference} --read-decisions`, which reports what you wrote
-and records nothing, and then records it against the catalogue with
+**Do not write your name** — who decided is taken from your commit. A
+rejection means *inconclusive*, not that the rule is wrong (D-036). Nothing
+takes effect until someone runs
 `constat review {reference} --record-decisions`.
 
-<!-- Constat wrote this file once and will never change it again. The review
-     page is regenerated on every run; this is yours. -->
+<!-- Constat wrote this file once and will never change it again. Everything
+     below the heading is yours; everything above it is the rule you are
+     deciding. -->
 
 ## Decisions
 

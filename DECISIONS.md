@@ -8,6 +8,89 @@ Format: `## D-NNN · YYYY-MM-DD · Title` → **Decision**, **Context**, **Conse
 
 ---
 
+## D-130 · 2026-11-25 · A decision page carries the rule's examples, and says its effect in two lines
+
+**Decision.** `Awaiting` carries the proposal's examples to the target, and a decision page renders
+them as a two-column table — *In this situation* / *This happens* — under the statement. The
+statement is introduced in plain words rather than in Constat's vocabulary: **It says:** for a new
+rule, **It changes a rule. It said: … It would now say: …** for a revision. The instructions below
+are shortened, because every one of these pages repeats them.
+
+The examples go through `guard_publication` from the moment they are carried, not afterwards.
+
+**Context.** *"I do not see example for rules in the decision, add them with a more succinct
+explanation of the new rules effect."* Examples have been stored since CON-80 and shown by `rule
+proposals`, and the one page where a person has to judge a rule did not carry them. A statement is
+one sentence; the example is the case that tells a reviewer whether they agree with it. Asking
+someone to approve a rule while withholding the cases it decides is asking them to approve a
+sentence.
+
+The `**NEW** —` / `**WAS** —` / `**NOW** —` labels went with it. They are Constat's internal
+vocabulary for a revision, on a page whose only reader is a business reviewer.
+
+**Consequences.** Two that are worth stating.
+
+**The scan was extended with the field, not after it.** CON-123 shipped a defect of exactly this
+shape one field earlier — a statement travelling to the target as `Awaiting` data the target renders
+itself, by the one route `guard_publication` could not see. Examples are free text from a model and
+can carry anything a statement can. `_awaiting_text` includes them, and the test proving it fails
+open was run against the unfixed code before the fix was kept.
+
+**An existing page cannot gain them.** D-105 means a decision page is written once and never again,
+so the examples reach only pages seeded after this. The three pages for 632 were deleted and
+reseeded by hand — checked for a written verdict first, none held one. Any page a reviewer has
+already written on keeps the older layout, which is the correct trade: their verdict is worth more
+than the formatting.
+
+**Status.** accepted
+
+---
+
+## D-129 · 2026-11-25 · Comments are out of MVP scope; the MVP ships with accept and reject
+
+**Decision.** CON-39, CON-47 and CON-48 are withdrawn. The MVP has no comment: a reviewer's input
+is a verdict — `approved` or `rejected`, with an optional free-text reason on the rejection — and
+nothing else.
+
+**This supersedes the "Comment" row of D-043's table**, which listed three forms of human input and
+is the only place Constat ever promised the first one. D-043 is not rewritten (it never is): its
+reasoning about authorship stands in full, and the row describing a mechanism is superseded here.
+Two of its three forms remain, and they are the two that were built.
+
+**Context.** The author's decision, asked for in those words. Comments were never on the critical
+path for what this MVP is: the loop that works end to end is evidence → reading → verdict → record,
+and a comment improves the *quality* of the next reading without being needed for the loop to close.
+
+The investigation that preceded this is worth keeping, because it is the reason withdrawing is
+cheap rather than lossy. CON-122's page-per-proposal turned out to supply the durable anchor CON-39
+owed: one file per rule proposal, written once, never rewritten, with `git blame` already attributing
+every line. And `parse` already hands back every line it cannot read as a verdict, verbatim and with
+its number — so a reviewer's prose is already *in Constat's hands* at the moment it is reported and
+discarded. Had this been built, it would have been mostly "stop throwing that away". It is withdrawn
+on scope, not on difficulty.
+
+**Consequences.** One real capability is given up, and it is stated plainly rather than filed as
+pending:
+
+- **A reviewer who disagrees with one sentence must reject the whole reading.** D-036 records a
+  rejection as *inconclusive* rather than wrong, so what they actually objected to is lost. The
+  rejection's reason field is the only channel left, and it is attached to the whole proposal rather
+  than to the sentence.
+- **Nothing a human says reaches the interpretation pass.** A second round re-reads the new commits
+  and proposes against them. That is the evidence half of the feedback loop and now all of it there
+  is, permanently rather than for now.
+- **`get_payload` will not grow a comments field**, and no MCP tool will ever submit one. That part
+  was never only about scope: a comment directs the next reading, so a model writing its own
+  comments would close a loop on itself — the same reasoning that keeps acceptance off the agent
+  surface (D-045).
+
+`ARCHITECTURE.md` § 2.1 and `LIMITS.md` § 5 already describe both consequences. What changes is why:
+they were sequencing, and they are now the shape of the product.
+
+**Status.** accepted
+
+---
+
 ## D-128 · 2026-11-25 · The state of a ticket is in its path, and a rule's page is named
 
 **Decision.** `decisions/` has two subfolders. A ticket with rule proposals awaiting a verdict is

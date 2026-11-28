@@ -1948,11 +1948,14 @@ def _awaiting_text(item: Awaiting) -> str:
 
     What the gate scans beyond the page body: the target renders a page per
     proposal from these fields (CON-122), and a credential in a statement
-    must not reach a target by a route the scan does not read.
+    must not reach a target by a route the scan does not read. Examples are
+    included from the moment they are carried (CON-127) — the CON-123 defect
+    was exactly this, one field earlier.
     """
-    return "\n".join(
-        part for part in (item.name, item.previous, item.statement) if part
-    )
+    parts = [item.name, item.previous, item.statement]
+    for situation, outcome in item.examples:
+        parts += [situation, outcome]
+    return "\n".join(part for part in parts if part)
 
 
 def publish_document(
@@ -2035,6 +2038,14 @@ def publish_document(
                 getattr(catalogue.by_id(item.revises_rule_id), "statement", None)
                 if item.revises_rule_id is not None
                 else None
+            ),
+            # The cases the statement decides (CON-127). Stored since CON-80
+            # and shown by `rule proposals`; they never reached the page the
+            # verdict is written on, which is the one place a reviewer needs
+            # them.
+            examples=tuple(
+                (example.situation, example.outcome)
+                for example in item.proposal.examples
             ),
         )
         for item in RuleProposals(workspace).undecided(reference)

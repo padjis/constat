@@ -7,10 +7,20 @@ code see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. Install
 
-Python 3.11 or newer.
+Python 3.11 or newer, and `git` — Constat reads repositories by shelling out to it (D-002), so
+without one it can do nothing at all.
 
 ```bash
 git clone https://github.com/padjis/constat && cd constat
+./install.sh --extras dev,mcp
+```
+
+`install.sh` is Linux-only and does exactly what the two lines below do, plus the checks: it
+refuses before writing anything if Python is too old or `git` is missing, installs nothing
+globally, never calls `sudo`, and runs `constat --version` at the end rather than trusting `pip`'s
+exit code. `./install.sh --help` lists the options. By hand:
+
+```bash
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev,mcp]"
 ```

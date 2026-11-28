@@ -99,8 +99,11 @@ rewritten after it was recorded is reported rather than applied, because a recor
 append-only — retiring the rule is the way back. And no agent can accept: there is no `accept` tool
 on any MCP surface and a test asserts the live tool list (D-048, D-055 as amended by D-106).
 
-So the remaining gap is narrower. Free-form comments remain unbuilt and need a durable anchor model
-first (D-043, CON-39, CON-47, CON-48) — and whether a business reader would ever go to a wiki page
+So the remaining gap is narrower, and what is left of it is now permanent. **Free-form comments are
+withdrawn as out of MVP scope (D-129):** a reviewer's input is a verdict and nothing else, so
+someone who disagrees with one sentence rejects the whole reading, and D-036 files that as
+inconclusive. The rejection's reason field is the only channel for the substance, and it attaches to
+the proposal rather than to the sentence. And whether a business reader would ever go to a wiki page
 to approve is **unverified**: `DISCOVERY.md` § 4 calls that the most load-bearing and least tested
 assumption in the product, and no discovery conversation has been held (D-088). Building the
 mechanism does not test the assumption.

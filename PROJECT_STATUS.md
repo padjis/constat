@@ -1,8 +1,136 @@
 # Project status
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-11-25
 **Current phase:** Phase 3 — Meaning and reporting (reshaped by D-035 … D-039)
-**Current session (2026-11-21), last act:** **the loop ran on real evidence, and five proposals were
+**Current session (2026-11-25), last act:** **comments are out of MVP scope (D-129), and with them
+the last unbuilt thing anyone had called critical path.** CON-39, CON-47 and CON-48 are withdrawn by
+the author's decision. The consequence is recorded rather than filed as pending, in `D-129`,
+`ARCHITECTURE.md` § 2.1 and `LIMITS.md` § 5: **a reviewer who disagrees with one sentence must
+reject the whole reading**, D-036 files that as *inconclusive*, and the rejection's reason field is
+the only channel for what they actually meant — attached to the proposal, not the sentence. D-129
+also supersedes the "Comment" row of D-043's three-form table, which was the only place Constat
+ever promised the mechanism; two of its three forms remain, and they are the two that were built.
+Withdrawn on scope and not on difficulty: CON-122 had already supplied the anchor CON-39 owed, and
+`parse` already hands a reviewer's prose back verbatim before discarding it, so building it would
+have been mostly *stop throwing that away*. That note is in the decision in case it is ever
+reopened.
+
+**Before it, the review surface was rebuilt three times in one day, each time because the author
+read the live wiki and said what was wrong with it.** The sequence is worth keeping in order,
+because each step was only visible once the previous one was published:
+
+- **CON-122 (D-126) — one decisions page per rule proposal.** From *"it seems like i still cannot
+  provide a decision per rule"*. Every mechanism for deciding one rule at a time already existed —
+  one id, one line, recorded independently since D-106 — and the thing in the way was the **page**:
+  a wiki has one Edit button per page, so a page carrying three proposals is a form for deciding
+  three. Supersedes the appending half of D-119, so **D-105's promise stands literally again**: a
+  reviewer's file is written once and never touched.
+- **CON-123 (D-127) — one folder for deciding.** From *"the layout feels confusing to me"*.
+  `reviews/` is gone; the ticket page moved to sit directly above its rules, and stopped repeating
+  their statements. **A real defect fell out of it:** moving the statements off the ticket page left
+  them travelling to the target as `Awaiting` data the target renders itself, so a credential in a
+  rule statement would have reached a published page by the one route `guard_publication` could not
+  see. Found by `test_a_credential_in_a_statement_refuses` **failing open**, not by review. The gate
+  now scans the body *and* every awaiting proposal's name and statements; verified by reverting the
+  fix and watching the test fail.
+- **CON-125 (D-128) — the state of a ticket is in its path, and a rule's page is named.** From
+  *"there is no visible division between reviewed and to review"*, said while the division was
+  already on the index as two near-identical tables under a small `###`. Both halves of the ask are
+  about one surface — the target's own **page tree**, which no page's content can reach. So
+  `decisions/to-review/630/26-an-article-nobody-can-be-matched-….md`, and `decisions/reviewed/` for
+  a ticket with nothing awaiting. Deciding the last rule moves the pair by `git mv`. **I argued
+  against putting the state in the path and was overruled, correctly** — the objection was a cost,
+  not a defect. The cost is real and stated: a ticket's URL changes when its last rule is decided,
+  and the pages that move include files a reviewer wrote.
+- **CON-124 — withdrawn the same day it was built.** `awaiting.md`, a page named for *what needs a
+  decision*, existed to make that division visible. The folder does it where people navigate, so the
+  page was a third place the same fact lived. Built, published, removed.
+
+**Both live targets were migrated by hand** — `237feed/237feed-ai-gate` and its wiki. The flat
+`decisions/` tree was deleted so it would be republished with titles (a page is matched by its
+**id** rather than its filename, so one left in place is never renamed), `awaiting.md` with it, and
+**every file was checked for a written verdict first; none held one.**
+
+**Then the loop closed on the published surface for the first time.** The author approved all eight
+awaiting proposals — 22–25 (`baseline-images`), 26–28 (630), 29 (631) — **in the browser**, one page
+per rule, and recorded them. Eight decisions with `channel = git_pages`, `decided_by = padjis` taken
+from the commit rather than from a typed name, `verification = git_commit`. This is D-105 and D-106
+working outside a fixture, and it is the first evidence that a decision can be made by someone who
+never opens a terminal. The catalogue goes to **25 rules across 7 areas** — *images* and
+*notifications* are newly declared. Each of those tickets then moved itself from
+`decisions/to-review/` to `decisions/reviewed/`, which is CON-125's move exercised by a real
+decision rather than by a republish.
+
+**`7342f6a8` is documented, by baseline rather than by ticket.** The reconciliation pass is in
+mainline, and a landed ticket contributes no evidence (D-031), so `document 632` can never reach it
+— the window closed when it merged. `constat baseline "article retention" --as 632` is the right
+instrument: no delta to read, every anchor grounded in mainline (D-072). Three proposals, **30–32**,
+now awaiting a decision, read against the code rather than the commit message. One of them is a
+**revision of `R-15`**: that rule says *"archiving has no such limit"*, and the reconciliation pass
+has one — 5,000 per run — so a rule a person accepted went partly out of date when the commit
+landed, which is exactly the case `revises` exists for.
+
+**A decision page now carries the rule's examples (CON-127, D-130)** — from *"I do not see example
+for rules in the decision"*. They were stored since CON-80 and shown by `rule proposals`, and the
+one page where a person judges a rule did not carry them: approving a statement without its cases is
+approving a sentence. The `NEW`/`WAS`/`NOW` labels went with them — Constat's own vocabulary on a
+page whose only reader is a business reviewer — replaced by *It says:* and *It changes a rule. It
+said: … It would now say: …*. **The scan was extended with the field rather than after it:** CON-123
+shipped this defect one field earlier, so `_awaiting_text` includes the examples and the test was
+run against unfixed code to watch it fail open. 632's three pages were deleted and reseeded by hand,
+because D-105 means a seeded page is never rewritten.
+
+**`./install.sh` is new (CON-128)** — Linux, one command, no decision behind it so no `D-` entry.
+It refuses before writing anything if Python is under 3.11 or `git` is absent, installs into a
+virtual environment and nothing globally, never calls `sudo`, and **verifies by running
+`constat --version`** rather than trusting `pip`'s exit code — the CON-46 failure exactly. It also
+says in terms that it **cannot** put `constat` on your PATH, because a script runs in a child
+shell, which is the commonest way to get `command not found` after a successful install. Exercised
+against a fresh clone: install, re-install (idempotent), `./demo.sh` exit 0, and all four refusal
+paths.
+
+**Suite: 1658 passed** (`pytest -n auto`, ~70s on 14 cores). `tests/test_decision_folders.py` is new
+— 13 tests covering the folders, the move with a reviewer's verdict carried unaltered, the
+filenames, and reading a verdict from either side. One flaky test fixed on the way:
+`test_reading_leaves_no_temporary_clone_behind` globbed the shared `/tmp`, so another xdist worker's
+in-flight clone failed it at random.
+
+**Still open, and the reason it is open:** proposal **30**'s statement ends *"rather than staying
+readable indefinitely because nothing else reaches it"* — leaked implementation, flagged by the
+author with *"what does this mean?"*. The clause explains that the old clean-up walked extractions
+and an archived source article was invisible to that walk, which is a fact about code and not a rule
+a business reader can hold an opinion on. A proposal is append-only, so the fix is to reject 30 as
+*inconclusive* (D-036 — the reading was right, the sentence was not) and re-propose. **Awaiting the
+author's go-ahead.**
+
+**Known issues and what was deliberately left undone**
+
+- **`LOOP.md` and parts of `USAGE.md` still describe the pre-CON-116 layout** —
+  `the-product-as-it-stands`, the flat `decisions/` file. `USAGE.md`'s page table is current;
+  `LOOP.md` is not.
+- **A commit that merely *mentions* a ticket is gathered as that ticket's evidence.** Found while
+  documenting `7342f6a8`: `document 632` returned exactly one commit, and it was **631's merge**
+  — subject `Merge feat/631-… for 631`, with `#632` appearing only in prose explaining what 632's
+  drain cannot fix. This is D-125's defect one code path over. `find_ticket_commits` applies
+  `claims_another_ticket` to **branch-name** attribution (step 1) and not to **commit-message**
+  attribution (step 2), so the exclusion CON-121 built is bypassed by the path that matched here.
+  Nothing wrong reached a page — evidence is not published (D-118), and the three proposals stored
+  for 632 are baseline readings anchored in mainline, so none rests on that commit. Proposed as a
+  ticket; **not fixed**, because it is not this session's agreed objective.
+- **CON-109 stays 🟡 by intent.** Paths are gone from the business pages; whether the coverage
+  figures (`N of M files claimed`) and the kebab-case rule names belong there is an open question
+  for the author, not a defect.
+- **The ticket page's depth is derived in two places** — the renderer and the target — and stays in
+  step only because a test asserts they agree. That has now broken twice (D-117, and again at the
+  `../../` climb in CON-125).
+
+**Next smallest task:** the misattribution above — apply `claims_another_ticket` to commit-message
+attribution as well as to branch-name attribution, with a test built from `e87c4764`'s real
+message. One function, one guard, one regression test.
+
+---
+
+**Previous session (2026-11-21), last act:** **the loop ran on real evidence, and five proposals were
 decided.** This is the task this file has named as next all week (D-088), and it is the first time
 the machinery built since 2026-11-17 has been exercised on the live workspace rather than on a
 fixture. **Four accepted from the `baseline-app-install` reading** — `R-4` unrecognised-link
@@ -23,7 +151,8 @@ under *Shipping not checked* rather than in the picture, which is D-087 behaving
 Accepting it also fired **`merge_on_accept` for the first time in this workspace**:
 `feat/628-first-launch-device-race -> main` reported *already in main, nothing to merge*, and the
 other two repositories reported no branch naming the ticket. Nothing was written to any repository.
-**The review queue is now empty — eight rules accepted, nothing awaiting a decision.** A scope
+**The review queue was empty at the end of that session — eight rules accepted, nothing
+awaiting a decision.** (It is not now: see the current session.) A scope
 correction from the author, recorded because it governs how this work is done: *the tool should only
 document the current state* — verifying a reading against the code is in scope, judging the code or
 predicting how it will break is not. Before it, **CON-103, CON-105 and CON-104 closed (D-107, D-108,

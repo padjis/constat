@@ -141,6 +141,16 @@ class Awaiting:
     *is this a change, and is the change right* — and it cannot be read off a
     statement alone."""
 
+    examples: tuple[tuple[str, str], ...] = ()
+    """Situation and outcome, as the reading gave them (CON-127).
+
+    They were stored, shown by `rule proposals`, and never reached the page a
+    verdict is written on — asked for in those words: *I do not see example
+    for rules in the decision.* A statement is one sentence and an example is
+    the case it decides, which is what tells a reviewer whether they agree
+    with it. Carried as pairs rather than rendered here, because what a target
+    does with them is the target's business."""
+
 
 @dataclass(frozen=True)
 class PublishedRef:
