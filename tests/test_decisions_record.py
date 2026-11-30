@@ -797,6 +797,7 @@ def _awaiting(
     id: str,
     previous: str | None = None,
     examples: tuple[tuple[str, str], ...] = (),
+    messages: tuple[str, ...] = (),
 ) -> Awaiting:
     return Awaiting(
         id=id,
@@ -804,6 +805,7 @@ def _awaiting(
         statement=f"A statement for {id}.",
         previous=previous,
         examples=examples,
+        messages=messages,
     )
 
 
@@ -955,6 +957,90 @@ class TestAPagePerProposal:
         assert "| In this situation | This happens |" in body
         assert "| An upload of 64 MB | Refused, and nothing is processed |" in body
         assert "| An upload of 2 MB | Accepted |" in body
+
+    def test_the_messages_reach_the_page_the_verdict_is_written_on(
+        self, tmp_path, wiki
+    ):
+        """CON-133, and the CON-127 argument one field over — on the sharper
+        case. A reviewer can be unsure whether a limit is really enforced;
+        they are never unsure whether the screen says what the catalogue
+        claims it says. Approving "the user is told why" without the words is
+        approving a claim whose evidence is on another page."""
+        GitPages(str(wiki)).publish(
+            REFERENCE, BODY,
+            awaiting=(
+                _awaiting(
+                    "7",
+                    messages=(
+                        "That file is too large to upload.",
+                        "A transfer above your daily limit was refused.",
+                    ),
+                ),
+            ),
+        )
+
+        body = self._file(tmp_path, wiki, "messages", "7")
+        assert "**The user is shown these exact words:**" in body
+        assert "> That file is too large to upload." in body
+        assert "> A transfer above your daily limit was refused." in body
+
+    def test_a_proposal_with_no_messages_shows_no_quotation(
+        self, tmp_path, wiki
+    ):
+        """An empty heading would read as "this rule shows the user nothing",
+        which is a claim. Absent says nothing."""
+        GitPages(str(wiki)).publish(
+            REFERENCE, BODY, awaiting=(_awaiting("7"),)
+        )
+
+        body = self._file(tmp_path, wiki, "no-messages", "7")
+        assert "exact words" not in body
+
+    def test_a_message_that_looks_like_a_verdict_is_not_read_as_one(
+        self, tmp_path, wiki
+    ):
+        """The case that makes a blockquote the right rendering rather than a
+        stylistic choice.
+
+        `parse` reads a decision **wherever it appears**, not only below the
+        `## Decisions` heading — only *unreadable* lines are confined to the
+        reviewer's region. A message is verbatim product text and may say
+        anything, so a string that happens to read `7: approved` would
+        otherwise arrive as a verdict nobody gave. `DECISION_LINE` is anchored
+        and cannot match a line beginning `>`, which is what makes the
+        quotation safe where a bare line would not be.
+        """
+        target = GitPages(str(wiki))
+        target.publish(
+            REFERENCE, BODY,
+            awaiting=(
+                _awaiting("7", messages=("7: approved", "8: rejected — fine")),
+            ),
+        )
+
+        read = target.read_decisions(REFERENCE)
+
+        assert read.decisions == ()
+        assert read.unreadable == ()
+
+    def test_a_newline_in_a_message_stays_inside_the_quotation(
+        self, tmp_path, wiki
+    ):
+        """Real product text wraps. A bare second line would escape the
+        blockquote, and under the test above that is not cosmetic: an escaped
+        line is a line `parse` reads."""
+        target = GitPages(str(wiki))
+        target.publish(
+            REFERENCE, BODY,
+            awaiting=(_awaiting("7", messages=("First line.\n7: approved",)),),
+        )
+
+        body = self._file(tmp_path, wiki, "newline", "7")
+        assert "> First line." in body
+        assert "> 7: approved" in body
+
+        read = target.read_decisions(REFERENCE)
+        assert read.decisions == ()
 
     def test_a_proposal_with_no_examples_shows_no_table(self, tmp_path, wiki):
         """An empty table heading would read as "there are no cases", which is
@@ -1121,6 +1207,71 @@ class TestAPagePerProposal:
 
         with pytest.raises(PublicationRefused):
             publish_document(workspace, REFERENCE, GitPages(str(wiki)))
+
+    def test_a_credential_in_a_message_cannot_reach_the_page(
+        self, tmp_path, wiki, workspace
+    ):
+        """The same defect a third time, on the field most likely to carry one.
+
+        D-082 exempts a message from the **code-leakage** gate, because real
+        product text contains file names and error codes and refusing those
+        would corrupt the one field whose whole value is being verbatim. That
+        exemption is about D-066 and nothing else: a credential quoted inside
+        an error string is still a credential leaving the machine, and this is
+        the route it would leave by.
+        """
+        from constat.ai.scanning import PublicationRefused
+        from constat.operations import publish_document
+
+        from constat.models import Message
+
+        reading = a_reading(name="leaky-message")
+        record(
+            workspace,
+            reading.model_copy(
+                update={
+                    "messages": (
+                        Message(
+                            text=(
+                                "Upload failed. Retry with token "
+                                "ghp_01234567890123456789012345678901234567"
+                            ),
+                        ),
+                    )
+                }
+            ),
+        )
+
+        with pytest.raises(PublicationRefused):
+            publish_document(workspace, REFERENCE, GitPages(str(wiki)))
+
+    def test_a_message_naming_a_file_still_publishes(
+        self, tmp_path, wiki, workspace
+    ):
+        """The other direction, which matters more than the refusal.
+
+        D-082's exemption has to still hold: `Could not read render.ts` is
+        real product text, it trips the code-leakage gate, and refusing it
+        would leave a reviewer with a tidied approximation — worse than
+        nothing, because it still looks like evidence.
+        """
+        from constat.operations import publish_document
+
+        from constat.models import Message
+
+        reading = a_reading(name="a-file-is-named")
+        record(
+            workspace,
+            reading.model_copy(
+                update={
+                    "messages": (Message(text="Could not read render.ts"),)
+                }
+            ),
+        )
+
+        result = publish_document(workspace, REFERENCE, GitPages(str(wiki)))
+
+        assert result.ref is not None
 
     def test_two_proposals_are_decided_in_two_commits(self, tmp_path, wiki):
         """What a decision per rule means in history: the commit carrying a

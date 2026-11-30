@@ -142,6 +142,21 @@ class Awaiting:
     *is this a change, and is the change right* — and it cannot be read off a
     statement alone."""
 
+    messages: tuple[str, ...] = ()
+    """The exact text this rule says a user sees (CON-133).
+
+    **The most checkable thing on the page, and it was the one thing missing
+    from it.** Stored since CON-82 and shown by `rule proposals`, messages
+    never reached the page a verdict is written on — the CON-127 defect one
+    field over, and the sharper case: a reviewer can be unsure whether a limit
+    is really enforced, but they are never unsure whether the screen says what
+    the catalogue claims. Approving "the user is told why" without the words is
+    approving a claim whose evidence is on another page.
+
+    Text rather than citations: a proposal's messages carry no `ref` yet, since
+    a message has no identity until a human accepts the rule that shows it
+    (D-082)."""
+
     examples: tuple[tuple[str, str], ...] = ()
     """Situation and outcome, as the reading gave them (CON-127).
 

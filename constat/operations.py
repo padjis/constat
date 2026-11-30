@@ -2091,10 +2091,19 @@ def _awaiting_text(item: Awaiting) -> str:
     must not reach a target by a route the scan does not read. Examples are
     included from the moment they are carried (CON-127) — the CON-123 defect
     was exactly this, one field earlier.
+
+    **Messages are the third time, and the field most likely to carry one**
+    (CON-133). D-082 exempts a message from the *code-leakage* gate, because
+    real product text contains file names and error codes and refusing those
+    would corrupt the one field whose value is being verbatim. That exemption
+    is about D-066 and nothing else: a credential quoted inside an error
+    string is still a credential leaving the machine, and this is the route it
+    would leave by.
     """
     parts = [item.name, item.previous, item.statement]
     for situation, outcome in item.examples:
         parts += [situation, outcome]
+    parts += list(item.messages)
     return "\n".join(part for part in parts if part)
 
 
@@ -2179,6 +2188,13 @@ def publish_document(
             examples=tuple(
                 (example.situation, example.outcome)
                 for example in item.proposal.examples
+            ),
+            # The exact words the rule says a user sees (CON-133). Stored
+            # since CON-82, shown by `rule proposals`, and never on the page
+            # the verdict is written on — the same gap CON-127 closed for
+            # examples, on the one field a reviewer can actually check.
+            messages=tuple(
+                message.text for message in item.proposal.messages
             ),
         )
         for item in RuleProposals(workspace).undecided(reference)

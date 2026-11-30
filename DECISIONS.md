@@ -8,6 +8,128 @@ Format: `## D-NNN · YYYY-MM-DD · Title` → **Decision**, **Context**, **Conse
 
 ---
 
+## D-135 · 2026-11-30 · A decision page carries the exact words the user is shown
+
+**Closes CON-133. Extends D-130's reasoning to the field it missed; D-082 is unchanged.**
+
+**Decision.** A rule proposal's messages travel to the documentation target on `Awaiting` and are
+quoted on the page a verdict is written on, under the statement and the examples. The quotation goes
+through `guard_publication` like every other field that reaches a target.
+
+**It is D-130's argument one field over, and the sharper case.** CON-127 put the examples on the
+decision page because *approving a statement without its cases is approving a sentence*. Messages
+were stored from CON-82, shown by `rule proposals`, carried on the proposal — and absent from the
+one page where a human decides. The asymmetry matters more here than it did for examples, because a
+message is **the only part of a rule anybody can check**: a reviewer may be unsure whether a limit
+is really enforced, and is never unsure whether the screen says what the catalogue claims.
+Approving "the user is told why" with the words on another page is approving a claim whose evidence
+the reviewer cannot see.
+
+**How it was found, which is the part worth recording.** Not by review and not by a test. The author
+asked whether folding the message display into the rule's page was *"just about documentation
+structure"* — and checking that answer honestly meant reading what `Awaiting` carries. It carries
+`id`, `name`, `statement`, `previous`, `examples`. The question was about layout; the answer was a
+missing field on a decision surface.
+
+**The scan was extended with the field rather than after it.** This is the CON-123 defect a third
+time — content reaching a published page by a route `guard_publication` does not read — and the
+third time it was anticipated rather than shipped. `_awaiting_text` gains the message texts in the
+same change, and the test was **run against unfixed code to watch it fail open**: with the one line
+reverted, a credential inside a message publishes without refusal.
+
+**D-082's exemption is untouched, and a test pins both directions.** A message is exempt from the
+*code-leakage* gate (D-066) because real product text contains file names and error codes, and
+refusing those would corrupt the one field whose whole value is being verbatim. That exemption is
+about D-066 and nothing else: a credential quoted inside an error string is still a credential
+leaving the machine. So `Could not read render.ts` publishes, and a message carrying a token
+refuses.
+
+**A blockquote, and that is a correctness choice rather than a style one.** `parse` reads a decision
+**wherever it appears** — only an *unreadable* line is confined to below the `## Decisions` heading.
+A message is verbatim product text and may say anything, so a string that happens to read
+`7: approved` would otherwise arrive as a verdict nobody gave. `DECISION_LINE` is anchored, so it
+cannot match a line beginning `>`: the quotation is safe where a bare line would not be. A newline
+inside a message is re-prefixed for the same reason, because an escaped second line is a line
+`parse` reads.
+
+**Consequences.**
+
+- No schema change. The data has been stored since schema 18; only the surface was missing.
+- **1640 tests pass**, six new: the quotation reaching the page, absence when there are no messages,
+  the verdict-shaped message, the newline, the credential refusal, and the file-name exemption
+  holding.
+- **The separate message section in the catalogue is left alone**, and is the part that *is* only
+  structure. Two of 26 actions and a page section for seven strings is disproportionate, but it
+  costs a reader nothing they cannot skip. Folding it is a rendering ticket nobody has raised.
+- `rule proposals` at the terminal already showed messages, which is why this was invisible: the
+  information existed on the path a developer uses and was missing from the path a business reviewer
+  uses. **That is the shape of all four defects CON-120, CON-122, CON-127 and this one found.**
+
+**Status.** accepted
+
+---
+
+## D-134 · 2026-11-30 · The forge tickets are withdrawn, and D-133's command count was wrong
+
+**Withdraws CON-16 and CON-17. Corrects a figure in D-133**, which cannot be edited.
+
+**Decision.** No forge integration is built. `CONSTAT` identifies a repository and traces a proposal
+using `git` and nothing else.
+
+**CON-16 — read GitHub repository metadata — withdrawn because Constat must stay
+platform-agnostic.** D-105 already settled this and settled it on the stronger argument: the
+decision-reading path uses plain `git` — clone, read one file, `git blame` — so it runs on any git
+repository and holds no credential, where a forge API needs a backend and a secret per platform.
+The ticket's own done-when is met by a better mechanism in any case. Repository identity is the
+**root commit** (D-025), which survives a move, a rename and a re-clone where a forge id and a path
+both fail; and the documentation target is **derived** from the remote rather than guessed (D-058,
+CON-108).
+
+**CON-17 — link pull requests to change proposals — withdrawn because it is not a requirement.** A
+proposal already traces to its evidence commits (D-073), and **a commit outlives the forge where a
+PR number does not**. CON-18 gave traceability its producer with the opposite posture to fetching:
+`requirement_ref` is *supplied never fetched, by a person never a model* (D-104), so opening a pull
+request would have Constat read an artefact it currently refuses to open on principle. A forge token
+would also be a new credential class against product rule 7, which has been widened exactly once
+(D-062) with an instruction in that entry not to widen it further.
+
+**What is given up, named so this is not read as "unnecessary".** A pull request is where review
+conversation lives, and getting from a rule back to the discussion that produced it is a legitimate
+want — more so since D-129 withdrew comments and left a rejection's reason field as the only channel
+for a reviewer's prose. If that want becomes concrete it returns as a **new ticket**, and as an
+optional extra behind a port (the CON-59 shape), never on the critical path and never a required
+credential. Both ids stay struck through with the reason attached, the posture D-086 took.
+
+**The correction.** D-133 states *"13 top-level commands, down from 14"*. **Both figures are wrong:
+there are 14, and there were 15.** The error was carrying forward `PROJECT_STATUS.md`'s "sixteen
+top-level commands become fourteen" (D-109, which retired `analyse` and `snapshot`) as the
+pre-removal number — but `release` was added *after* that, by CON-85 on 2026-11-21, taking it to 15.
+So removing it went 15 → 14.
+
+The authoritative surface, counted from the parser rather than from a document: **14 top-level
+commands, 26 sub-actions across eight of them, 33 distinct leaf invocations**, plus **7 MCP tools**
+and **3 prompts**, with 4 names asserted absent. Nothing functional is affected and no test
+depended on the figure — which is the point. This is the drift CON-130's audit existed to catch
+("five tools where there are seven", "697 tests where there are 1686"), reappearing in the entry
+written one session later, which says something about how easily a count is copied rather than
+checked.
+
+**Consequences.**
+
+- `PROJECT_STATUS.md` and `BACKLOG.md` are corrected in place; **D-133 is not edited**, and a reader
+  who meets its figure finds this entry named beside it in both documents.
+- The commit that carried D-133 is pushed and its message keeps the wrong figure. A commit message
+  is immutable and rewriting published history to fix prose would be worse than the error.
+- **A count in a document should cite where it is counted from.** No action beyond this entry, but
+  it is the third time a stale figure has been found by somebody asking a plain question about the
+  surface rather than by any test.
+- Dead imports of `compare_revisions` and `summarise_state` in `cli.py`, left by D-109 retiring the
+  two commands that used them, are removed here as the one-line clean-up they are.
+
+**Status.** accepted
+
+---
+
 ## D-133 · 2026-11-30 · The release concept is removed; a release line is a different object
 
 **Supersedes D-102. Amends D-103 and D-114 by reverting what they built. Withdraws CON-86.**

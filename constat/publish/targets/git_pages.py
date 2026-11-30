@@ -259,6 +259,21 @@ def _context(item: Awaiting) -> str:
             clean = lambda text: text.replace("|", "\\|").replace("\n", " ")
             lines.append(f"| {clean(situation)} | {clean(outcome)} |")
 
+    if item.messages:
+        # Quoted, not tabled: this is the product's own wording and the point
+        # is to read it as the user reads it (CON-133). A blockquote survives
+        # a newline inside the text, where a table row would not.
+        lines += [
+            "",
+            "**The user is shown these exact words:**",
+            "",
+        ]
+        for text in item.messages:
+            quoted = text.replace("\n", "\n> ")
+            lines.append(f"> {quoted}")
+            lines.append("")
+        lines.pop()
+
     return "\n".join(lines) + "\n"
 
 

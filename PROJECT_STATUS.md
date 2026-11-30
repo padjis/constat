@@ -5,8 +5,9 @@
 **Current session (2026-11-30), last act:** **the release concept is removed (CON-131, D-133), by
 the author's decision that it made the MVP more complex than it was worth.** Schema 24 drops the
 `release` table and `rule_version.release_id`; `constat release` and `rule accept --release` are
-gone; `CatalogueHistory`, the release page and the index's *By release* section with them. **13
-top-level commands, down from 14.**
+gone; `CatalogueHistory`, the release page and the index's *By release* section with them. **14
+top-level commands, down from 15** — and the count claimed on the day was wrong in both halves, as
+D-134 records: this file's own "sixteen become fourteen" (D-109) predates `release` being added.
 
 **The argument is nine days of use, not taste.** The concept shipped 2026-11-21. Measured today, the
 only live workspace holds **0 declared releases and 0 versions agreed for one, against 25 accepted
@@ -74,6 +75,33 @@ it was rewritten.
 reconstructing the catalogue at a moment needs no release concept. It is not kept as dead code
 (nothing but `read_release` called it) and building `state --as-at` now would be building ahead; it
 is in git history if a ticket ever wants it.
+
+**Two more things landed after the removal, both from questions rather than from code.** **CON-16
+and CON-17 are withdrawn (D-134)** — a forge integration would reverse D-105, which chose plain
+`git` so Constat runs on any repository and holds no credential, and CON-16's own done-when is
+already met by the root-commit identity (D-025) and the derived target (D-058). **D-134 also
+corrects D-133**, whose command count was wrong in both halves: there are **14** top-level commands
+and there were **15**, not 13 from 14. The error was carrying forward this file's own "sixteen
+become fourteen" (D-109), which predates `release` being added. The authoritative surface, counted
+from the parser: 14 commands, 26 sub-actions, 33 leaf invocations, 7 MCP tools, 3 prompts.
+
+**CON-133 is closed (D-135), and it is the most interesting find of the session because nothing was
+looking for it.** Asked whether folding the message display into a rule's page was *"just about
+documentation structure"*, checking the answer honestly meant reading what `Awaiting` carries — and
+it carried `id`, `name`, `statement`, `previous`, `examples`. **A rule proposal's messages never
+reached the page a verdict is written on.** That is D-130's argument one field over, on the sharper
+case: a reviewer may be unsure whether a limit is enforced, and is never unsure whether the screen
+says what the catalogue claims. The scan was extended **with** the field rather than after it — the
+CON-123 defect a third time, and the third time anticipated rather than shipped — and verified by
+reverting the one line and watching the credential test fail open. A blockquote rather than a table,
+and that is a correctness choice: `parse` reads a decision *wherever it appears*, so a message
+reading `7: approved` would arrive as a verdict nobody gave; `DECISION_LINE` is anchored and cannot
+match a line beginning `>`. **Suite 1640.**
+
+The pattern across CON-120, CON-122, CON-127 and CON-133 is now explicit enough to state: the
+information existed on the path a **developer** uses (`rule proposals` at the terminal) and was
+missing from the path a **business reviewer** uses. All four were found by reading the live surface
+or by being asked a plain question about it, and none by a test.
 
 **Next smallest task:** **CON-99**, which now lands on a smaller store with no competing vocabulary.
 It needs a design session before a diff: a release line is a named set of refs, one per repository,

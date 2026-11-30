@@ -68,10 +68,8 @@ from .publish import GitPages
 from .publish.decisions import folder_for
 from .tickets import TicketStatus, find_ticket_commits
 from .git import (
-    compare_revisions,
     discover_repository,
     resolve_revision,
-    summarise_state,
 )
 
 PROG = "constat"
