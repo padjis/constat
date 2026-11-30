@@ -256,7 +256,6 @@ What a target holds (D-110, D-117, D-127):
 | `decisions/to-review/<REF>.md` | one ticket's rule proposals, by name, each linking to its own page | none directly — it is regenerated on every run. Written by `constat review <REF>` |
 | `decisions/to-review/<REF>/<N>-<name>.md` | **one** rule proposal: what it says, what it said before, and a line to answer | **this is where a verdict is written.** Seeded once and never touched again |
 | `decisions/reviewed/<REF>.md` and `<REF>/…` | the same pair, once nothing on it is awaiting a verdict | none left to make |
-| `release-<name>.md` | what was agreed for a declared release | none |
 
 Deciding is one folder, divided by state (D-128). A ticket page sits directly above the pages its
 rules are decided on, so a wiki nests them — `630` with `26-an-article-that-…`, `27-…`, `28-…`
@@ -279,8 +278,8 @@ that changed it, reaches a page.
 
 The catalogue page is rewritten in full each time, so nothing written into it survives. The
 decision flags live on `review` and nowhere else: a verdict is written against a rule proposal, and
-the catalogue page carries none. `status`, `index`, `area-*` and `release-*` are **reserved**
-references — a ticket cannot be published over one.
+the catalogue page carries none. `status`, `index` and `area-*` are **reserved** references — a
+ticket cannot be published over one.
 
 **Set the target once** rather than passing it every time (CON-108):
 

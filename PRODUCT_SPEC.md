@@ -171,6 +171,10 @@ These are invariants. A change that breaks one of them is a defect, not a trade-
    another — and is **staged work (CON-99)** rather than deferred indefinitely: asked directly, the
    author confirmed an environment with long-lived release lines is one Constat must eventually
    serve.
+   **Amended 2026-11-30 (D-133):** the *declared release* built for CON-85 is removed. It was never
+   what met this rule — it named a group of agreed versions and decided nothing — and leaving it in
+   place made the schema look as though parallel lines were partly addressed. Nothing in the store
+   now resembles support for them, which is the honest state until CON-99 lands.
 7. **Security by design.** Start read-only, minimise permissions, never store credentials in project
    files.
    **Amended 2026-11-14 (D-062):** one path now writes to a subject repository. With the

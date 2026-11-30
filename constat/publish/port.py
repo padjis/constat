@@ -93,7 +93,6 @@ def is_generated(reference: str) -> bool:
     return (
         reference in (STATE_REFERENCE, INDEX_REFERENCE)
         or reference.startswith(AREA_PREFIX)
-        or reference.startswith(RELEASE_PREFIX)
     )
 
 
@@ -102,13 +101,15 @@ AREA_PREFIX = "area-"
 
 An area is free text frozen on each accepted version — it has no row and no
 identity (D-079, CON-88) — so an area page is named by prefixing its name
-rather than by any identifier. Reserved like `release-`: every page is named
-from a reference, and a ticket called `area-payments` would overwrite one.
-"""
+rather than by any identifier. Every page is named from a reference, so
+without reserving the prefix a ticket called `area-payments` would overwrite
+one.
 
-RELEASE_PREFIX = "release-"
-"""Reserved for release pages (CON-112). Defined here with the other page
-names so `is_generated` can answer without importing from operations."""
+A `release-` prefix stood beside this between CON-112 and CON-131, for a page
+per declared release. It went with the concept (D-133), and nothing stays
+reserved for it: no release was ever declared anywhere, so no target holds
+such a page to be orphaned.
+"""
 
 INDEX_REFERENCE = "index"
 """The page that lists every other page (CON-110).

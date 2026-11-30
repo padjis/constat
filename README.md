@@ -34,8 +34,9 @@ reviewable record of proposed changes and a trustworthy history of what was actu
   asserts the live tool list. Approved versions are immutable and rejections stay on the record.
 - **Better evidenced off the terminal** — a verdict written on the published page is attributed to
   the commit that wrote it, which git attests and a signature can verify. A `--by` string is not.
-- **Release awareness** — intended, partly built: a release names a set of agreed versions.
-  Parallel release lines are CON-99, and the limit is stated below rather than implied away.
+- **Release awareness** — intended, not built. Parallel release lines are CON-99, and the limit is
+  stated below rather than implied away. A *declared release* existed briefly and was removed
+  because it decided nothing (D-133).
 
 ## The loop, in one sentence
 

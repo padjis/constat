@@ -245,7 +245,7 @@ class TestTheIndexAndTheName:
     def test_the_index_lists_areas(self, subject) -> None:
         _accept_in(subject, "payments")
 
-        body = render_index((), (), tuple(product_state(subject).by_area()))
+        body = render_index((), tuple(product_state(subject).by_area()))
 
         assert f"[payments]({_page_link(area_page('payments'))})" in body
 

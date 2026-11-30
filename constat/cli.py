@@ -32,7 +32,6 @@ from .store import (
     Areas,
     Catalogue,
     Checkpoints,
-    Releases,
     Requirements,
     Review,
     Registry,
@@ -48,9 +47,7 @@ from .operations import (
     area_labels,
     baseline_area,
     describe_branching,
-    describe_release_basis,
     detect_target,
-    read_release,
     verify_messages,
     export_payload,
     gather,
@@ -62,7 +59,6 @@ from .operations import (
     publish_areas,
     render_review,
     publish_index,
-    publish_releases,
     publish_state,
     record_read_decisions,
     render_state,
@@ -197,17 +193,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--by", default=None, metavar="WHO", help='who is deciding. Omitted, it is taken from your git identity (user.name and user.email) and recorded as inferred rather than stated — neither is verified, and a reviewer is entitled to know which (D-061).'
     )
     rule_accept.add_argument("--rationale", default=None)
-    rule_accept.add_argument(
-        "--release",
-        default=None,
-        metavar="NAME",
-        help=(
-            "which declared release this version is agreed for. Optional — "
-            "omitted, no release is recorded, which is not a claim that the "
-            "version is unreleased. The name must already exist: "
-            "`constat release declare` is the only place one comes from."
-        ),
-    )
 
     rule_reject = rule_actions.add_parser(
         "reject",
@@ -798,56 +783,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="include rules that have not changed",
     )
 
-    release = subparsers.add_parser(
-        "release",
-        help="declare a release, or list the ones declared",
-        description=(
-            "A release is a name for a group of rule versions, declared by a "
-            "person. Constat never derives one from tags: a tag is not "
-            "evidence that anything was released (D-009 found 777 "
-            "machine-generated ones in a single repository). The name is "
-            "stored verbatim and never parsed, so there is no ordering and no "
-            "'latest' — several releases may be open at once. Agreeing a rule "
-            "version for a release does not decide what the product currently "
-            "does; that is verified against mainline."
-        ),
-    )
-    release_actions = release.add_subparsers(
-        dest="release_action", metavar="ACTION"
-    )
-    release_declare = release_actions.add_parser(
-        "declare", help="declare a release in this workspace"
-    )
-    release_declare.add_argument(
-        "name",
-        metavar="NAME",
-        help="what you call it — stored exactly as given and never interpreted",
-    )
-    release_declare.add_argument(
-        "--by", default=None, metavar="WHO",
-        help="who declared it. Taken from your git identity when omitted (D-061).",
-    )
-    release_actions.add_parser("list", help="list the declared releases")
-    release_show = release_actions.add_parser(
-        "show",
-        help="what was agreed for a release, and how the catalogue then stood",
-        description=(
-            "Two different claims, kept apart. What was *agreed* for this "
-            "release is a fact: the versions somebody accepted for it. How the "
-            "catalogue *stood* is a reconstruction, read back from the frozen "
-            "versions at the moment the last of those was accepted — nothing "
-            "was snapshotted at the time. Neither says the release shipped: "
-            "that is not recorded, and `constat state` is the view that "
-            "verifies current behaviour against mainline."
-        ),
-    )
-    release_show.add_argument("name", metavar="NAME")
-    release_show.add_argument(
-        "--agreed-only",
-        action="store_true",
-        help="just the versions agreed for it, without the reconstruction",
-    )
-
     message = subparsers.add_parser(
         "message",
         help="list the user-facing messages, or check them against the code",
@@ -1283,7 +1218,6 @@ def _run_rule(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
                     decided_by=decided_by,
                     rationale=args.rationale,
                     attribution=attribution,
-                    release=args.release,
                 )
                 verb = "created" if result.created_rule else "revised"
                 # The citation, not just the row id: this is the moment a
@@ -1301,14 +1235,6 @@ def _run_rule(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
                 )
                 if attribution == "inferred":
                     print(f"  recorded as: {decided_by} (inferred from git config)")
-                if result.release is not None:
-                    # Said plainly, because what it does *not* mean is easy to
-                    # assume: agreeing a version for a release records an
-                    # intention, and what the product currently does is still
-                    # verified against mainline (D-087).
-                    print(f"  agreed for release: {result.release}")
-                    print("  (a record of intent — what is shipped is still")
-                    print("   verified against mainline)")
                 print()
                 print("The version is frozen and points back at the reading")
                 print("you accepted. See it with `constat rule history "
@@ -1397,12 +1323,6 @@ def _run_rule(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
                             f"{v['verification']}, commit "
                             f"{str(v['source_commit'] or '')[:12]}"
                         )
-                    # Only when there is one. Printing "release: none" on
-                    # every version of every rule in a workspace that declares
-                    # no releases would read as a gap rather than as the
-                    # ordinary case (CON-85).
-                    if v.get("release_name"):
-                        print(f"      agreed for release: {v['release_name']}")
                     # The question product rule 2 asks of a governance record:
                     # what evidence is this based on (D-073). A version from
                     # before schema 13 has no pointer, and says so rather than
@@ -1976,107 +1896,6 @@ def _report_message_checks(checks) -> int:
             "would read as not found."
         )
     return EXIT_OK
-
-
-def _run_release(args: argparse.Namespace) -> int:
-    """Declare a release, or list the ones declared."""
-    try:
-        with Workspace.open(args.workspace) as workspace:
-            releases = Releases(workspace)
-
-            if args.release_action == "declare":
-                declared_by, attribution = _decider(args)
-                declared = releases.declare(args.name, declared_by)
-                print(f"declared: {declared.name}")
-                if attribution == "inferred":
-                    print(
-                        f"  recorded as: {declared_by} (inferred from git config)"
-                    )
-                print()
-                print("Stored exactly as given and never parsed — no ordering,")
-                print("no 'latest'. Agree a rule version for it with")
-                print("`constat rule accept <ID> --release "
-                      f"{declared.name!r}`.")
-                return EXIT_OK
-
-            if args.release_action == "show":
-                reading = read_release(workspace, args.name)
-                print(f"release: {reading.release.name}")
-                print(f"  declared by: {reading.release.declared_by}")
-                print(f"  declared at: {reading.release.created_at}")
-                print()
-
-                print(f"Agreed for it ({len(reading.agreed)}):")
-                if not reading.agreed:
-                    print("  nothing yet")
-                for version in reading.agreed:
-                    cite = version.ref or f"rule {version.rule_id}"
-                    print(f"  {cite}  v{version.version_no}  {version.name}")
-                    print(f"      {version.statement}")
-                print()
-
-                if args.agreed_only:
-                    print("Agreed is a fact; it does not say the release")
-                    print("shipped. That is not recorded.")
-                    return EXIT_OK
-
-                if reading.is_reconstructable:
-                    print(f"The catalogue as it then stood ({len(reading.stood)}):")
-                    for version in reading.stood:
-                        cite = version.ref or f"rule {version.rule_id}"
-                        # Which release each version came from, because a rule
-                        # untouched since an earlier one still stood then and
-                        # reading it as part of *this* release would be wrong.
-                        origin = (
-                            f"agreed for {version.agreed_for}"
-                            if version.agreed_for
-                            else "no release recorded"
-                        )
-                        print(
-                            f"  {cite}  v{version.version_no}  {version.name}"
-                            f"  [{origin}]"
-                        )
-                    print()
-
-                for line in describe_release_basis(reading):
-                    if not line:
-                        print()
-                        continue
-                    for wrapped in textwrap.wrap(line, width=72):
-                        print(wrapped)
-                return EXIT_OK
-
-            declared_releases = releases.list()
-            if not declared_releases:
-                print("No releases declared in this workspace.")
-                print()
-                print("That is not a statement that nothing has been released.")
-                print("Constat never derives a release from a tag, so a release")
-                print("exists here only once somebody declares one.")
-                return EXIT_OK
-
-            print(f"{len(declared_releases)} release(s), oldest first:")
-            for declared in declared_releases:
-                agreed = workspace.execute(
-                    "SELECT COUNT(*) AS n FROM rule_version WHERE release_id = ?",
-                    (declared.id,),
-                ).fetchone()["n"]
-                print(f"  {declared.name}")
-                print(f"    declared by:    {declared.declared_by}")
-                print(f"    declared at:    {declared.created_at}")
-                print(f"    rule versions:  {agreed} agreed for it")
-            print()
-            print("Ordered by when each was declared, because sorting the names")
-            print("would mean interpreting them. Agreeing a version for a")
-            print("release records an intention; what the product currently")
-            print("does is verified against mainline (D-087).")
-            return EXIT_OK
-    except WorkspaceError as exc:
-        print(f"{PROG}: error: {exc}", file=sys.stderr)
-        return EXIT_WORKSPACE
-    except InvalidInput as exc:
-        print(f"{PROG}: error: {exc}", file=sys.stderr)
-        return EXIT_USAGE
 
 
 def _run_area(args: argparse.Namespace) -> int:
@@ -2710,13 +2529,7 @@ def _run_publish(args: argparse.Namespace) -> int:
                 repository=args.repository,
                 accept_scan_findings=args.accept_scan_findings,
             )
-            releases = publish_releases(
-                workspace,
-                target,
-                repository=args.repository,
-                accept_scan_findings=args.accept_scan_findings,
-            )
-            # After the releases, so it lists pages that already exist.
+            # After the areas, so it lists pages that already exist.
             index = publish_index(
                 workspace,
                 target,
@@ -2739,8 +2552,6 @@ def _run_publish(args: argparse.Namespace) -> int:
     print(f"published:  {result.ref.describe()}")
     for area in areas:
         print(f"area:       {area.ref.describe()}")
-    for release in releases:
-        print(f"release:    {release.ref.describe()}")
     print(f"index:      {index.ref.describe()}")
     if result.scan_accepted:
         print(
@@ -3138,11 +2949,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.area_action is None:
             args.area_action = "list"
         return _run_area(args)
-
-    if args.command == "release":
-        if args.release_action is None:
-            args.release_action = "list"
-        return _run_release(args)
 
     if args.command == "state":
         return _run_state(args)

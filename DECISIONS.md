@@ -8,6 +8,98 @@ Format: `## D-NNN · YYYY-MM-DD · Title` → **Decision**, **Context**, **Conse
 
 ---
 
+## D-133 · 2026-11-30 · The release concept is removed; a release line is a different object
+
+**Supersedes D-102. Amends D-103 and D-114 by reverting what they built. Withdraws CON-86.**
+
+**Decision.** The *declared release* is removed from Constat. Schema 24 drops the `release` table
+and `rule_version.release_id`; `constat release` and `rule accept --release` are gone;
+`CatalogueHistory`, the release page and the index's "By release" section go with them. CON-85,
+CON-87 and CON-112 are **reverted** — not withdrawn, because the code worked and its tests passed.
+What was wrong was the concept, not the implementation, and the register should be able to tell
+those apart.
+
+**The evidence is nine days of use.** The concept shipped on 2026-11-21. Measured on 2026-11-30, the
+only live workspace there is holds **0 declared releases and 0 versions agreed for one, against 25
+accepted rule versions** — including the eight approved in a browser, the first decisions ever taken
+by somebody who never opened a terminal. It was available for every one of them and nobody reached
+for it. That is the standard this project already applies: three times in four days, running the
+product found what the suite did not (D-091, D-096, D-097). This is the same instrument pointed at a
+feature rather than a defect.
+
+**It decided nothing, and D-087 is why.** CON-96 was written as depending on CON-85/86's two-state
+model, where closing a declared release would put versions into effect — and D-087 answered the
+question a different way, by checking whether a rule's evidence commits are ancestors of mainline.
+That is verified where a declared release's ship is only *asserted* (D-085's own stated weakness),
+so `product_state` never consulted the `release` table and nothing in the current picture did. What
+remained was a label that grouped versions by name. D-103 then had to decline two of CON-87's own
+words — "in effect" is not knowable and "at a release" has no ordering — which is the shape of a
+concept that cannot answer the question it was named for.
+
+**It was also actively misleading.** Asked whether removing it would make Constat suitable for
+non-trunk projects, the answer is no: the trunk assumption lives in D-028/D-068 (one mainline ref
+per repository) and D-087 (shipping checked against that ref), and CON-99 is what lifts it. But a
+`release` table in the schema *looked* like partial support for parallel lines, which `LIMITS.md` §
+3 had to spend a paragraph denying. Removing it means nothing in the store resembles an answer to a
+question the code cannot answer.
+
+**A release line is not a release, and that is why CON-99 is unaffected.** CON-99's object is a
+named set of **refs**, one per repository — which can be verified against, exactly as mainline is.
+A release had no ref and therefore nothing to check. Removing the label that decides nothing leaves
+the object that does real work, and removes a name collision from the ticket that lands next.
+
+**Dropping a table that recorded a human act, and the reason it is allowed here.**
+`release.declared_by` is a person's name, and product rule 5 says history is durable. What makes
+this safe is **not a principle but a fact: the table is empty**, here and in the only live
+workspace. A `release` with rows would need migrating somewhere, not deleting. Stated plainly so
+this entry is never read as licence to drop a table of human records.
+
+**Consequences.**
+
+- **Schema 24, six statements, no table rebuild.** `idx_rule_version_release` comes off first
+  because SQLite refuses to drop an indexed column; after that `release_id` drops cleanly despite
+  `rule_version` being append-only by trigger and referenced by five tables plus itself. The
+  children-out-first rebuild migration 4 had to do is twenty statements against the table holding
+  every frozen decision, and was not worth the case it covered.
+- **`tests/test_schema.py` is new, and the rehoming came first.** The only check of a property the
+  schema comments have claimed since CON-81 — *a migrated workspace matches a fresh one* — lived in
+  `test_releases.py`, housed there because schema 21 happened to be the migration that wrote it
+  down. Deleting that file wholesale would have dropped it, which is the near-miss D-109 recorded
+  when deleting `test_models.py` nearly dropped the only coverage of `Frozen`. It was moved and seen
+  to pass before anything was deleted. `test_a_release_does_not_make_a_version_current_behaviour`
+  was rehomed the same way, restated as a guard on D-087.
+- **The rewind helper could only undo additions, and this is the first migration that removes.** A
+  workspace wound back to 23 lacked the `release` table a real schema-23 workspace has, so migration
+  23 failed trying to drop it. The failure was in the helper, and the tempting fix — making the
+  migration tolerate a missing table — would have hidden it. `REMOVED_AT` now replays the DDL for
+  what a later migration took away, and it needs **both** bounds: the one-bound version restored
+  `release` into a workspace wound back to 20, where migration 20 then failed on `table release
+  already exists`.
+- **Pre-existing schema drift found and not fixed, raised as CON-132.** Generalising the
+  fresh-versus-migrated test past its old single rewind point shows that every point from 18 down
+  diverges: column order in eight tables (`ALTER TABLE` appends; the fresh DDL lists columns where
+  they read best) and one trigger's message text at migration 19. Neither is a correctness bug — no
+  query depends on column order and the trigger aborts identically — but both are exactly what the
+  property exists to catch. `EQUAL_FROM = 19` records what is actually checked rather than
+  pretending the chain is clean.
+- **SQLite 3.35 is now a stated requirement** (`LIMITS.md` § 3), checked before a migration starts.
+  Not a new requirement: migration 1 has dropped `ticket.title` since D-032, so the product has
+  needed it since schema 2 and nobody wrote it down.
+- **Verified on real data.** `constat state` is **byte-identical** before and after, run against two
+  copies of the live workspace — the pre-change code at schema 23, the new code having migrated the
+  other copy to 24. The live workspace itself was not touched.
+- **13 top-level commands**, down from 14. `constat release` exits 2 naming the valid choices.
+- **1634 tests pass** (`pytest -n auto`), down from 1658: 1,033 lines of release tests removed, 11
+  schema tests added. `demo.sh` exits 0.
+- **`as_at` went with the rest, and it was the reusable half.** Reconstructing the catalogue at a
+  moment needs no release concept and could be a dated read of its own. It is not kept as dead code
+  — nothing called it but `read_release` — and building `state --as-at` now would be building ahead.
+  It is in git history if a ticket ever wants it.
+
+**Status.** accepted
+
+---
+
 ## D-132 · 2026-11-25 · The catalogue is readable over MCP, and a read is a front door
 
 **Decision.** Two read-only tools: `read_catalogue_tool` lists the rules a person has accepted, by

@@ -11,7 +11,45 @@ silently; a trigger cannot be bypassed by forgetting to call the right helper.
 
 from __future__ import annotations
 
-SCHEMA_VERSION = 23
+import sqlite3
+
+SCHEMA_VERSION = 24
+
+MINIMUM_SQLITE = (3, 35, 0)
+"""The SQLite release `ALTER TABLE ... DROP COLUMN` landed in (March 2021).
+
+**Not a new requirement — a newly stated one.** Migration 1 has dropped
+`ticket.title` since D-032, so the product has needed this since schema 2 and
+nobody wrote it down; schema 24 drops `rule_version.release_id` the same way.
+Stated here, checked before a migration runs, and recorded in `LIMITS.md`,
+because the failure it prevents is the bad kind: a migration that stops
+part-way through a chain, on a store of human decisions, with an error naming
+a SQL syntax rather than a version.
+"""
+
+
+def requires_sqlite() -> tuple[int, int, int]:
+    """The minimum SQLite the migrations need."""
+    return MINIMUM_SQLITE
+
+
+def sqlite_is_too_old() -> str | None:
+    """Why the migrations cannot run here, or None when they can.
+
+    Returns the message rather than raising: the caller knows which workspace
+    it was opening, and naming the path is most of what makes the refusal
+    actionable.
+    """
+    have = tuple(int(part) for part in sqlite3.sqlite_version.split(".")[:3])
+    if have >= MINIMUM_SQLITE:
+        return None
+    needed = ".".join(str(part) for part in MINIMUM_SQLITE)
+    return (
+        f"this Python is linked against SQLite {sqlite3.sqlite_version} and "
+        f"the migrations need {needed} or later, because they drop columns. "
+        "Constat will not start a migration it cannot finish: a store of "
+        "recorded decisions half-converted is worse than one left alone."
+    )
 
 SCHEMA = """
 -- Workspace settings: answers that belong to a setup rather than to a run.
@@ -383,33 +421,18 @@ CREATE TABLE requirement (
     created_at  TEXT    NOT NULL
 );
 
--- A release somebody declared, spanning the registered set (CON-85).
+-- There is no `release` table here, and its absence is deliberate (CON-131,
+-- D-133). Schema 21 added one — a declared name for a group of rule versions
+-- — and schema 24 dropped it. It is named here rather than left as a silence
+-- because a reader of `MIGRATIONS` will meet it being created and then removed
+-- and should find the reason in one place: it decided nothing. D-087 verifies
+-- what the product currently does by checking a rule's evidence commits
+-- against mainline, so the current picture never consulted a release, and nine
+-- days of real use declared none.
 --
--- **Declared, never derived.** Constat does not read tags to find releases.
--- D-009 found 777 machine-generated build tags in one subject repository, so a
--- tag is not evidence that anything was released — and a release that appeared
--- because somebody's CI pushed a tag would be a claim nobody made.
---
--- **The name is stored verbatim and never parsed.** No semver, no ordering, no
--- "latest". This is D-032's lesson rather than its prohibition: a title was
--- removed because unverified free text had no provenance category, and what
--- survives is that a field Constat *interprets* is a claim it cannot support.
--- A name a person chose and Constat only repeats is a human decision. Several
--- releases may be open at once, so there is no ordering to infer in any case.
---
--- **Append-only, like every other recorded decision.** Declaring a release is
--- a human act (the same reasoning as `checkpoint` and `rule_retirement`), and
--- a release whose name could be edited after versions were agreed for it would
--- make those agreements say something nobody decided.
---
--- Deliberately has no `closed_at`: closing a release is CON-86, and the ship
--- it records is *asserted* rather than verified, which needs its own decision.
-CREATE TABLE release (
-    id          INTEGER PRIMARY KEY,
-    name        TEXT    NOT NULL,
-    declared_by TEXT    NOT NULL,
-    created_at  TEXT    NOT NULL
-);
+-- What replaces it for CON-99 is a *release line*, which is not the same
+-- object: a line is a ref per repository and can therefore be verified
+-- against, where a release was a label nothing could check.
 
 -- A frozen record of which rules stood, at which versions, when somebody took
 -- it (CON-15). The "last approved state" a reviewer compares against.
@@ -495,21 +518,11 @@ CREATE TABLE rule_version (
     from_rule_proposal_id INTEGER NOT NULL REFERENCES rule_proposal(id),
     previous_version_id   INTEGER REFERENCES rule_version(id),
     created_at            TEXT    NOT NULL,
-    -- Which release this version was agreed for (CON-85). **Nullable, and
-    -- that is the design**: a workspace that declares no release behaves
-    -- exactly as it did before, and nothing requires a release to accept a
-    -- rule. Recorded at acceptance or never — the version is frozen, so a
-    -- version already accepted cannot be given one afterwards.
-    --
-    -- This does **not** decide what the product currently does. D-087 verifies
-    -- that by checking a rule's evidence commits against mainline, which is a
-    -- stronger claim than a declared release's asserted ship (D-085).
-    --
-    -- **Last on purpose.** `ALTER TABLE` can only append, so a column a
-    -- migration adds has to go at the end here too, or a migrated workspace
-    -- and a fresh one disagree on column order. `tests/test_releases.py`
-    -- compares the two.
-    release_id            INTEGER REFERENCES release(id),
+    -- A `release_id` stood last here between schema 21 and 24 (CON-131). A
+    -- column a migration *adds* has to go at the end, because `ALTER TABLE`
+    -- can only append — and a column a migration *drops* has to leave no gap,
+    -- for the same reason. `tests/test_schema.py` compares a migrated
+    -- workspace against a fresh one across every table, index and trigger.
     UNIQUE (rule_id, version_no)
 );
 
@@ -606,10 +619,8 @@ CREATE TABLE anchor (
 CREATE UNIQUE INDEX idx_rule_ref ON rule(ref);
 CREATE UNIQUE INDEX idx_message_ref ON message(ref);
 CREATE INDEX idx_rule_retirement_rule ON rule_retirement(rule_id);
-CREATE UNIQUE INDEX idx_release_name ON release(name);
 CREATE INDEX idx_requirement_ticket ON requirement(ticket_id);
 CREATE UNIQUE INDEX idx_requirement_label ON requirement(ticket_id, label);
-CREATE INDEX idx_rule_version_release ON rule_version(release_id);
 CREATE UNIQUE INDEX idx_checkpoint_ref ON checkpoint(ref);
 CREATE INDEX idx_checkpoint_rule_checkpoint ON checkpoint_rule(checkpoint_id);
 CREATE INDEX idx_rule_message_rule ON rule_message(rule_id);
@@ -695,20 +706,6 @@ BEGIN
         'requirement is append-only: a reference a reviewer followed cannot be removed');
 END;
 
-CREATE TRIGGER release_is_append_only_update
-BEFORE UPDATE ON release
-BEGIN
-    SELECT RAISE(ABORT,
-        'release is append-only: declare another rather than editing this');
-END;
-
-CREATE TRIGGER release_is_append_only_delete
-BEFORE DELETE ON release
-BEGIN
-    SELECT RAISE(ABORT,
-        'release is append-only: a release rule versions were agreed for cannot be removed');
-END;
-
 CREATE TRIGGER checkpoint_is_append_only_update
 BEFORE UPDATE ON checkpoint
 BEGIN
@@ -777,6 +774,35 @@ END;
 # executescript() implicitly commits, which would silently defeat the
 # surrounding transaction and could leave a workspace half-migrated.
 MIGRATIONS: dict[int, tuple[str, ...]] = {
+    # 23 -> 24: the release concept is removed (CON-131, D-133).
+    #
+    # Schema 21 added `release` and `rule_version.release_id`; this takes both
+    # away. The reason is in D-133 and the short form is that it decided
+    # nothing: D-087 answers what the product currently does by checking a
+    # rule's evidence commits against mainline, so no renderer ever consulted a
+    # release, and nine days of real use declared none.
+    #
+    # **`release_id` comes off without rebuilding `rule_version`.** SQLite
+    # refuses to drop an indexed column, so `idx_rule_version_release` goes
+    # first; after that the column drops cleanly despite `rule_version` being
+    # append-only by trigger and referenced by five tables plus itself. The
+    # alternative — the children-out-first rebuild migration 4 had to do — is
+    # twenty statements against the table holding every frozen decision, which
+    # is more risk than the thing it would buy.
+    #
+    # **Dropping a table that recorded a human act needs its reason stated.**
+    # `release.declared_by` is a person's name, and product rule 5 says history
+    # is durable. What makes this safe is not a principle but a fact: the table
+    # is empty, here and in the only live workspace there is. A `release` with
+    # rows would need migrating somewhere, not deleting, and D-133 says so.
+    23: (
+        "DROP INDEX idx_rule_version_release",
+        "ALTER TABLE rule_version DROP COLUMN release_id",
+        "DROP TRIGGER release_is_append_only_update",
+        "DROP TRIGGER release_is_append_only_delete",
+        "DROP INDEX idx_release_name",
+        "DROP TABLE release",
+    ),
     # 1 -> 2: drop ticket.title (D-032).
     1: ("ALTER TABLE ticket DROP COLUMN title",),
     # 2 -> 3: the rule catalogue (D-038).

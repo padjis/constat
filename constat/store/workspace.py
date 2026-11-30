@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..errors import WorkspaceError, WorkspaceVersionError
-from .schema import MIGRATIONS, SCHEMA, SCHEMA_VERSION
+from .schema import MIGRATIONS, SCHEMA, SCHEMA_VERSION, sqlite_is_too_old
 
 DEFAULT_HOME = Path("~/.constat")
 HOME_ENV = "CONSTAT_HOME"
@@ -142,6 +142,15 @@ class Workspace:
         Each step runs in a transaction, so a failed migration leaves the
         workspace on its previous version rather than half-converted.
         """
+        too_old = sqlite_is_too_old()
+        if too_old is not None:
+            # Checked before the first statement rather than discovered during
+            # one. Each step is transactional, so a failure here would leave a
+            # *consistent* workspace — but one stranded part-way up the chain,
+            # with an error about SQL syntax instead of about a library
+            # version.
+            raise WorkspaceVersionError(f"the workspace at {path}: {too_old}")
+
         version = found
         while version < SCHEMA_VERSION:
             step = MIGRATIONS.get(version)

@@ -52,11 +52,17 @@ process — and it is deliberately quiet for a repository that looks trunk-based
 states and the code does not hold. It is intended work rather than a deferred maybe (D-090, CON-99),
 and until it lands the limit stands.
 
-**Declared releases do not change that**, and it would be easy to think they do. A rule version can
-be agreed for a named release (D-102), and several releases can be open at once — but they are
-several staging sets ahead of *one* trunk, which is coherent trunk-based development and not
-parallel production lines. A release also decides nothing about what the product currently does:
-that stays verified against mainline. D-076, D-102
+**A declared release used to sit here and no longer does.** Between D-102 and D-133 a rule version
+could be agreed for a named release, and it was worth saying that this did not lift the limit: those
+were several staging sets ahead of *one* trunk, which is coherent trunk-based development and not
+parallel production lines. The concept is removed (CON-131) because it decided nothing — so there is
+now no object in the schema that could be mistaken for support for parallel lines. The limit is
+unchanged and CON-99 is still what lifts it. D-076, D-133
+
+**It needs SQLite 3.35 or later** (March 2021), because the migrations drop columns. Checked before
+a migration starts rather than discovered during one, and named here because it is a requirement of
+the *product* and not only of its tests: migration 1 has dropped a column since D-032, and nobody
+had written the requirement down until CON-131 added a second one. D-133
 
 ## 4. What it cannot check
 

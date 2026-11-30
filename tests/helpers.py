@@ -140,6 +140,54 @@ APPEND_ONLY_TRIGGERS = {
 """Triggers that must come off before a column can be dropped, and go back on
 after. Only the ones a rewind actually trips."""
 
+REMOVED_AT: dict[int, tuple[int, tuple[str, ...]]] = {
+    24: (
+        21,
+        (
+        "CREATE TABLE release ("
+        " id INTEGER PRIMARY KEY,"
+        " name TEXT NOT NULL,"
+        " declared_by TEXT NOT NULL,"
+        " created_at TEXT NOT NULL)",
+        "CREATE UNIQUE INDEX idx_release_name ON release(name)",
+        "ALTER TABLE rule_version ADD COLUMN release_id INTEGER"
+        " REFERENCES release(id)",
+        "CREATE INDEX idx_rule_version_release ON rule_version(release_id)",
+        "CREATE TRIGGER release_is_append_only_update"
+        " BEFORE UPDATE ON release BEGIN"
+        " SELECT RAISE(ABORT,"
+        " 'release is append-only: declare another rather than editing this');"
+        " END",
+        "CREATE TRIGGER release_is_append_only_delete"
+        " BEFORE DELETE ON release BEGIN"
+        " SELECT RAISE(ABORT,"
+        " 'release is append-only: a release rule versions were agreed for cannot be removed');"
+        " END",
+        ),
+    ),
+}
+"""What each schema version **took away**: `gone_in -> (present_from, DDL)`.
+
+Both bounds are needed, and the one-bound version of this was wrong in a way
+that passed its first test. Restoring `release` for every rewind below 24 put
+it into a workspace wound back to 20 — where a real one has none, because
+migration 20 is what creates it — and migration 20 then failed on `table
+release already exists`. So the DDL is replayed only inside the window the
+thing actually existed in: `present_from <= to_version < gone_in`.
+
+**Add an entry here when you write a migration that removes something.** This
+exists because CON-131 is the first migration to drop rather than add, and it
+broke the rewind: the helper could only undo additions, so a workspace wound
+back to 23 lacked the `release` table that a real schema-23 workspace has —
+and migration 23 then failed trying to drop it. The failure was in the helper,
+not in the migration, which is the kind of thing that gets "fixed" by making
+the migration tolerate a missing table. It should not: the end state is not
+the question, the fidelity of the wound-back workspace is.
+
+`release_id` goes back on with `ALTER TABLE`, which appends — and that is
+where a real schema-21 workspace had it, for exactly the same reason.
+"""
+
 INTRODUCED_AT: dict[int, tuple[tuple[str, str], ...]] = {
     23: (
         ("rule_proposal_decision", "channel"),
@@ -147,7 +195,6 @@ INTRODUCED_AT: dict[int, tuple[tuple[str, str], ...]] = {
         ("rule_proposal_decision", "source_commit"),
         ("rule_proposal_decision", "source_line"),
     ),
-    21: (("rule_version", "release_id"),),
     8: (("rule_proposal_decision", "attribution"),),
     10: (("rule_proposal", "relation"),),
     11: (
@@ -179,7 +226,6 @@ to stop."""
 
 TABLES_INTRODUCED_AT: dict[int, tuple[str, ...]] = {
     22: ("requirement",),
-    21: ("release",),
     8: ("setting",),
     13: ("run_commit",),
     14: ("rule_proposal_example", "rule_version_example", "example"),
@@ -205,6 +251,15 @@ def rewind_workspace(db: Path, to_version: int) -> None:
 
     connection = sqlite3.connect(db)
     try:
+        # Restored first, before any column is dropped: putting a table back
+        # cannot depend on what is about to come off, but dropping a column
+        # from a restored table could.
+        for gone_in, (present_from, statements) in sorted(REMOVED_AT.items()):
+            if not present_from <= to_version < gone_in:
+                continue
+            for statement in statements:
+                connection.execute(statement)
+
         dropped_triggers: set[str] = set()
         for version, columns in sorted(INTRODUCED_AT.items(), reverse=True):
             if version <= to_version:

@@ -58,7 +58,7 @@ flowchart TD
         PROP["store/proposals.py — rule proposals, append-only"]
     end
 
-    DB["SQLite — schema 23; triggers enforce append-only"]
+    DB["SQLite — schema 24; triggers enforce append-only"]
 
     CLI --> OPS
     MCP --> OPS
@@ -334,7 +334,7 @@ constat/
     targets/
       git_pages.py    # the default target: a git-backed docs repository
   store/
-    schema.py         # schema 23 + migrations + append-only triggers
+    schema.py         # schema 24 + migrations + append-only triggers
     settings.py       # workspace settings; the one table not append-only (D-060)
     workspace.py      # connection, versioning, transactions
     registry.py       # registered repositories (D-025, D-027, D-028)
@@ -343,16 +343,14 @@ constat/
     proposals.py      # rule proposals and decisions, append-only (D-051)
     acceptance.py     # Review: accept / reject / history (D-053)
     areas.py          # declared areas (D-079, CON-88)
-    releases.py       # declared releases and what was agreed for them (D-102)
     checkpoints.py    # the agreed state at a point in time (D-085)
-    history.py        # a rule's versions, and what each rested on
     requirements.py   # supplied requirements, kept distinct from readings
-tests/                # 1686 tests; conftest.py + helpers.py build throwaway repos
+tests/                # 1634 tests; conftest.py + helpers.py build throwaway repos
 ```
 
-Not built: comments (withdrawn, D-129), the Markdown report (CON-09), GitHub metadata and
-PR linkage (CON-16, CON-17), remote clone-and-cache (CON-35), parallel release lines (CON-99 —
-intended, not deferred, D-090).
+Not built: comments (withdrawn, D-129), GitHub metadata and PR linkage (CON-16, CON-17),
+parallel release lines (CON-99 — intended, not deferred, D-090). A *declared release* was built
+and then removed (CON-131, D-133): it decided nothing, and a release line is a different object.
 
 ## 4. Data model sketch
 

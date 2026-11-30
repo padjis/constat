@@ -1,8 +1,92 @@
 # Project status
 
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-30
 **Current phase:** Phase 3 — Meaning and reporting (reshaped by D-035 … D-039)
-**Current session (2026-11-25), last act:** **comments are out of MVP scope (D-129), and with them
+**Current session (2026-11-30), last act:** **the release concept is removed (CON-131, D-133), by
+the author's decision that it made the MVP more complex than it was worth.** Schema 24 drops the
+`release` table and `rule_version.release_id`; `constat release` and `rule accept --release` are
+gone; `CatalogueHistory`, the release page and the index's *By release* section with them. **13
+top-level commands, down from 14.**
+
+**The argument is nine days of use, not taste.** The concept shipped 2026-11-21. Measured today, the
+only live workspace holds **0 declared releases and 0 versions agreed for one, against 25 accepted
+rule versions** — including the eight approved in a browser. It was available for every one of those
+decisions and nobody reached for it. **D-087 is why it decided nothing:** shipping is verified by
+checking a rule's evidence commits against mainline, so `product_state` never consulted the table,
+and D-103 had already had to decline two of CON-87's own words ("in effect" is not knowable, "at a
+release" has no ordering) — the shape of a concept that cannot answer the question it is named for.
+
+**CON-85, CON-87 and CON-112 are *reverted*, not withdrawn**, on the author's confirmation that the
+distinction is worth keeping: the code worked and its tests passed, so "built and should not have
+been" is a different fact from "nobody started it". **CON-86 is withdrawn** — closing a release is
+moot when there is no release. **CON-99 is unaffected and clarified:** a release *line* is a named
+set of refs, one per repository, which can be verified against exactly as mainline is; a declared
+release had no ref and so could never answer it. Asked directly whether this makes Constat suitable
+for non-trunk projects, the answer is **no** — the assumption lives in D-028/D-068 and D-087, and
+CON-99 is still what lifts it. What removal buys is that nothing in the schema any longer *looks*
+like partial support for parallel lines, which `LIMITS.md` § 3 had to spend a paragraph denying.
+
+**Two findings came out of the work, both from the tests rather than from reading the code.**
+
+- **`tests/test_schema.py` is new, and the rehoming came first.** The only check of a property the
+  schema comments have claimed since CON-81 — *a migrated workspace matches a fresh one* — lived in
+  `test_releases.py`, housed there because schema 21 happened to be the migration that wrote it
+  down. Deleting that file wholesale would have dropped it: **the D-109 near-miss exactly**, where
+  deleting `test_models.py` nearly dropped the only coverage of `Frozen`. It was moved and seen to
+  pass before anything was deleted.
+- **The rewind helper could only undo *additions*, and this is the first migration that removes.** A
+  workspace wound back to 23 lacked the `release` table a real schema-23 workspace has, so migration
+  23 failed trying to drop it. The failure was in the helper, and the tempting fix — letting the
+  migration tolerate a missing table — would have hidden it. `REMOVED_AT` replays what a later
+  migration took away, and needs **both** bounds: the one-bound version restored `release` into a
+  workspace wound back to 20, where migration 20 then failed on `table release already exists`.
+
+**Pre-existing schema drift found and deliberately not fixed, raised as CON-132.** Generalising the
+fresh-versus-migrated test past its single old rewind point shows every point from **18 down**
+diverges: column order in eight tables (`ALTER TABLE` appends, the fresh DDL lists columns where
+they read best) and migration 19's `rule_retirement` trigger message. Neither is a correctness bug —
+no query depends on column order, the trigger aborts identically — but both are exactly what the
+property exists to catch. `EQUAL_FROM = 19` records what is *actually* checked rather than implying
+the chain is clean.
+
+**The migration needed no table rebuild**, which was the risk the plan flagged. `rule_version` is
+append-only by trigger and referenced by five tables plus itself; dropping
+`idx_rule_version_release` first lets `release_id` come off cleanly, so schema 24 is six statements
+rather than the twenty-statement children-out-first rebuild migration 4 had to do. **SQLite 3.35 is
+now a stated requirement** (`LIMITS.md` § 3) checked before a migration starts — and not a new one:
+migration 1 has dropped `ticket.title` since D-032, so the product has needed it since schema 2 and
+nobody had written it down.
+
+**Verified on real data rather than only on fixtures.** `constat state` is **byte-identical** before
+and after — the pre-change code against one copy of the live workspace at schema 23, the new code
+against another copy it migrated to 24. The live workspace itself was not touched. **Suite: 1634
+passed** (`pytest -n auto`, ~60s), down from 1658: 1,033 lines of release tests removed, 11 schema
+tests added. **Mutation-checked:** dropping `DROP TABLE release` from the migration fails five
+tests. `demo.sh` exits 0.
+
+**Documents updated to match:** `ARCHITECTURE.md` (schema 24, the store listing, the not-built list
+— which still named CON-35 as unbuilt), `USAGE.md` (the page table and the reserved references),
+`LOOP.md` (three mentions), `LIMITS.md` (§ 3 rewritten, the SQLite row added), `README.md`,
+`PRODUCT_SPEC.md` (product rule 6 amended), `BACKLOG.md`. `DECISIONS.md` gained D-133 and nothing in
+it was rewritten.
+
+**Known issues from this session:** `as_at` went with `history.py` and was the reusable half —
+reconstructing the catalogue at a moment needs no release concept. It is not kept as dead code
+(nothing but `read_release` called it) and building `state --as-at` now would be building ahead; it
+is in git history if a ticket ever wants it.
+
+**Next smallest task:** **CON-99**, which now lands on a smaller store with no competing vocabulary.
+It needs a design session before a diff: a release line is a named set of refs, one per repository,
+and the shape was settled this session — `rule`/`rule_version` need no change, because "in effect"
+is computed rather than stored. Two questions are still open and are the author's: what happens when
+a registered repository has no ref on the line being read, and what bare `constat state` means once
+lines are declared. Behind that, the two items still waiting from 2026-11-25: proposals **30–32** on
+`decisions/to-review/632` await a verdict, with **30 needing rejection as inconclusive and
+re-proposing**, and the open question about a CLI acceptance by an agent.
+
+---
+
+**Previous session (2026-11-25), last act:** **comments are out of MVP scope (D-129), and with them
 the last unbuilt thing anyone had called critical path.** CON-39, CON-47 and CON-48 are withdrawn by
 the author's decision. The consequence is recorded rather than filed as pending, in `D-129`,
 `ARCHITECTURE.md` § 2.1 and `LIMITS.md` § 5: **a reviewer who disagrees with one sentence must
@@ -105,9 +189,8 @@ author's go-ahead.**
 
 **Known issues and what was deliberately left undone**
 
-- **`LOOP.md` and parts of `USAGE.md` still describe the pre-CON-116 layout** —
-  `the-product-as-it-stands`, the flat `decisions/` file. `USAGE.md`'s page table is current;
-  `LOOP.md` is not.
+- ~~**`LOOP.md` and parts of `USAGE.md` still describe the pre-CON-116 layout**~~ — **fixed by
+  CON-130** on 2026-11-25, in the same session's documentation audit.
 - **A commit that merely *mentions* a ticket is gathered as that ticket's evidence.** Found while
   documenting `7342f6a8`: `document 632` returned exactly one commit, and it was **631's merge**
   — subject `Merge feat/631-… for 631`, with `#632` appearing only in prose explaining what 632's
@@ -116,7 +199,8 @@ author's go-ahead.**
   attribution (step 2), so the exclusion CON-121 built is bypassed by the path that matched here.
   Nothing wrong reached a page — evidence is not published (D-118), and the three proposals stored
   for 632 are baseline readings anchored in mainline, so none rests on that commit. Proposed as a
-  ticket; **not fixed**, because it is not this session's agreed objective.
+  ticket; **fixed by CON-126 (D-131)** later the same day — this line was stale when it was
+  written.
 - **CON-109 stays 🟡 by intent.** Paths are gone from the business pages; whether the coverage
   figures (`N of M files claimed`) and the kebab-case rule names belong there is an open question
   for the author, not a defect.

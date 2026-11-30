@@ -121,11 +121,6 @@ that way — which is also why acceptance cannot be packaged as a skill instead:
 telling a model to run a command it can already reach, and only a tool list is enforceable (D-132).
 A tick on the published page is inert on purpose — a checkbox carries no author.
 
-To tag an acceptance with a release, the name has to exist first:
-`constat release declare 2026.11` then `constat rule accept 1 --by you --release 2026.11`. A
-release is a label stored exactly as given and never interpreted — it decides nothing about current
-behaviour, which is verified against mainline instead.
-
 ## When it refuses
 
 The loop is built so that something Constat cannot support never quietly becomes a claim.
@@ -159,7 +154,6 @@ None of these are stages in the loop. They are questions you ask of the catalogu
 | `constat baseline <area> --as <REF>` | documents an area no ticket changed. You read the repository; Constat grounds the anchors against mainline |
 | `constat ticket requirement` | records what a person says the work answers — supplied, never fetched |
 | `constat checkpoint take` / `checkpoint changes` | freezes the catalogue, and says what has moved since |
-| `constat release declare` / `release show` | names a set of agreed versions, and reports what was agreed for it |
 | `constat area list` | the declared areas, so two readings do not invent two names for one thing |
 | `constat config target <url>` | where `review` and `publish` write, set once instead of per command |
 | `read_catalogue_tool` / `read_rule_tool` | over MCP, so your agent can ask what is already documented without a reading (D-132) |
@@ -171,8 +165,7 @@ Named here so the diagram above is not read as a finished machine.
 | What | Ticket | Consequence today |
 | --- | --- | --- |
 | Comments carry the critique into the next reading | **withdrawn, D-129** — out of MVP scope | A reviewer who disagrees with one sentence must reject the whole reading, and the substance of the objection is lost. Permanently, not for now |
-| Closing a release puts its versions into effect | CON-86 | A release is a label on an acceptance. It decides nothing about current behaviour, which is verified against mainline |
-| Release lines in parallel | CON-99 | Shipping is answered against one mainline per repository |
+| Release lines in parallel | CON-99 | Shipping is answered against one mainline per repository, so a product with two supported lines cannot be documented per line. This is the one unmet product rule (6) |
 
 ## What the demo covers
 
