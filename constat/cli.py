@@ -281,13 +281,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     document = subparsers.add_parser(
-        "document",
+        "gather",
         help="gather evidence for a ticket across the registered repositories",
         description=(
-            "Run the gathering operation for a ticket: resolve its commits in "
-            "every registered repository, collect bounded evidence, and expand "
-            "the ticket's document. The document is a draft and carries no "
-            "authority until a human approves a version of it."
+            "Re-run the gathering operation for a ticket: resolve its commits "
+            "in every registered repository, collect bounded evidence, and "
+            "expand the ticket's stored document. A refresh rather than a "
+            "first step — `ticket add` opens a ticket and gathers in one go, "
+            "and this is what you run when more commits land (D-033).\n\n"
+            "It was called `document` until CON-134, which was the wrong "
+            "name: it suggests producing the page people read, and that is "
+            "`review` and `publish` (D-111). What it expands is the ticket's "
+            "stored document — the technical view, which stays at the "
+            "terminal (D-118) — a draft carrying no authority until a human "
+            "accepts a rule from it."
         ),
     )
     document.add_argument("reference", metavar="REF")
@@ -1564,7 +1571,7 @@ def _refuse_without_a_provider(
     guarantee D-003 asked for, and the MCP server depends on it, because there
     the *host* supplies the model and Constat is correct to have none.
 
-    What changed is the command boundary. Someone running `constat document
+    What changed is the command boundary. Someone running `constat gather
     622` is asking for a document with rules in it; answering "no rules were
     identified, because none were looked for" is true and useless. The
     refusal names the three ways to proceed rather than only objecting.
@@ -2379,6 +2386,22 @@ def _run_review(args: argparse.Namespace) -> int:
                     repository=args.repository,
                     accept_scan_findings=args.accept_scan_findings,
                 )
+                # The area pages, which this left stale until CON-134. Since
+                # CON-116 the state page is an *index* of areas rather than a
+                # listing of rules, so a business reader's path is state page
+                # → area page — and the area page is the one carrying the
+                # rules. Refreshing two of the three generated page kinds
+                # meant a recorded decision updated the count and not the
+                # page it counted. The CON-119 failure exactly: the index
+                # listed what the target did not hold.
+                area_results = publish_areas(
+                    workspace,
+                    target,
+                    repository=args.repository,
+                    accept_scan_findings=args.accept_scan_findings,
+                )
+                # Last, so it lists pages that already exist (the ordering
+                # `publish` has always used).
                 publish_index(
                     workspace,
                     target,
@@ -2418,6 +2441,8 @@ def _run_review(args: argparse.Namespace) -> int:
     print(f"published:  {result.ref.describe()}")
     print(f"run:        {result.run_id}")
     print(f"catalogue:  {state_result.ref.describe()}")
+    for area in area_results:
+        print(f"area:       {area.ref.describe()}")
     if result.scan_accepted:
         print(
             f"\n{len(result.scan_findings)} disclosure finding(s) were "
@@ -2580,7 +2605,7 @@ def _run_publish(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _run_document(args: argparse.Namespace) -> int:
+def _run_gather(args: argparse.Namespace) -> int:
     if args.payload and args.show:
         print(
             f"{PROG}: error: --payload and --show print different things; "
@@ -2698,7 +2723,7 @@ def _run_ticket(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                 _print_scan(result)
                 _print_interpretation(result.interpretation)
                 print()
-                print(f"Document written. See it with `constat document "
+                print(f"Document written. See it with `constat gather "
                       f"{args.reference} --show`.")
                 print("It is a draft and carries no authority until approved.")
                 return EXIT_OK
@@ -2774,9 +2799,9 @@ def _run_ticket(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
                               f" ({requirement.attribution}),"
                               " not verified")
                 print()
-                print(f"Run `constat document {entry.reference} --show` for the "
+                print(f"Run `constat gather {entry.reference} --show` for the "
                       "document itself,")
-                print(f"or `constat document {entry.reference}` to gather again.")
+                print(f"or `constat gather {entry.reference}` to gather again.")
                 return EXIT_OK
     except ProviderError as exc:
         # `ticket add` gathers, so it can hit a provider misconfiguration too.
@@ -2918,8 +2943,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "ticket":
         return _run_ticket(args, parser)
 
-    if args.command == "document":
-        return _run_document(args)
+    if args.command == "gather":
+        return _run_gather(args)
 
     if args.command == "rule":
         return _run_rule(args, parser)

@@ -265,3 +265,55 @@ class TestTheIndexAndTheName:
         """Nothing published and unreachable are the same answer here: there
         is no page to tombstone, and a real failure surfaces on the write."""
         assert GitPages(wiki).references_published(AREA_PREFIX) == ()
+
+
+# -- what `review` refreshes ---------------------------------------------------
+
+
+class TestReviewRefreshesTheAreaPages:
+    """CON-134. `review` refreshed the state page and the index and left the
+    area pages alone, which is two of the three generated page kinds.
+
+    Since CON-116 the state page is an **index** of areas rather than a
+    listing of rules, so a business reader's path is state page → area page
+    and the area page is the one carrying the rules. Refreshing the count
+    without refreshing the page it counts is the CON-119 failure exactly: the
+    index listed what the target did not hold.
+
+    No test asserted this, which is what let it through — `publish_areas` was
+    only ever called directly.
+    """
+
+    def _run(self, workspace, wiki: str, reference: str = "622") -> int:
+        from constat.cli import main
+
+        return main(
+            [
+                "--workspace",
+                str(workspace.path.parent),
+                "review",
+                reference,
+                "--target",
+                wiki,
+            ]
+        )
+
+    def test_review_writes_the_area_page(self, subject, wiki, tmp_path) -> None:
+        _accept_in(subject, "payments")
+
+        assert self._run(subject, wiki) == 0
+
+        assert _pages(tmp_path, wiki, "after-review") == ["payments.md"]
+
+    def test_the_page_carries_the_rule_the_count_claims(
+        self, subject, wiki, tmp_path
+    ) -> None:
+        """The failure this prevents, stated as the thing a reader would see:
+        the state page says the area holds a rule, so the area page has to
+        hold it."""
+        _accept_in(subject, "payments")
+
+        self._run(subject, wiki)
+
+        body = _read(tmp_path, wiki, "payments.md", "carries")
+        assert "daily-limit" in body

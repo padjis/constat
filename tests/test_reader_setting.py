@@ -53,7 +53,7 @@ class TestTheSettingIsConsulted:
     def test_document_follows_the_same_setting(self, home):
         main(["--workspace", home, "config", "reader", "mcp"])
         main(["--workspace", home, "ticket", "add", "622"])
-        assert main(["--workspace", home, "document", "622"]) == EXIT_OK
+        assert main(["--workspace", home, "gather", "622"]) == EXIT_OK
 
     def test_the_setting_survives_the_process(self, home):
         """It is a setup, so it has to outlive the command that set it."""

@@ -125,7 +125,7 @@ class TestThePayloadCarriesTheCatalogue:
             )
         capsys.readouterr()
 
-        main(["--workspace", ws, "document", "622", "--payload", "--no-provider"])
+        main(["--workspace", ws, "gather", "622", "--payload", "--no-provider"])
         parsed = json.loads(capsys.readouterr().out)
         assert parsed["catalogue"][0]["name"] == "daily-limit"
 

@@ -679,13 +679,13 @@ class TestARuleGeneratingCommandRefusesWithoutAProvider:
         with Workspace.open(str(registered)) as ws:
             assert TicketStore(ws).list() == ()
 
-    def test_document_refuses(self, registered, monkeypatch, capsys):
+    def test_gather_refuses(self, registered, monkeypatch, capsys):
         from constat.cli import EXIT_PROVIDER, main
 
         monkeypatch.delenv("CONSTAT_AI_PROVIDER", raising=False)
         main(["--workspace", str(registered), "ticket", "add", "622",
               "--no-provider"])
-        code = main(["--workspace", str(registered), "document", "622"])
+        code = main(["--workspace", str(registered), "gather", "622"])
 
         assert code == EXIT_PROVIDER
 

@@ -229,7 +229,7 @@ class TestTicketCommands:
         assert "Document written" in out
 
         capsys.readouterr()
-        main(["--workspace", ws, "document", "622", "--show", "--no-provider"])
+        main(["--workspace", ws, "gather", "622", "--show", "--no-provider"])
         assert "# Ticket 622" in capsys.readouterr().out
 
     def test_add_is_refused_twice(self, tmp_path, capsys):
@@ -313,7 +313,7 @@ class TestTicketCommands:
         assert "matched no commits" in capsys.readouterr().err
 
 
-class TestDocumentCommand:
+class TestGatherCommand:
     def _setup(self, tmp_path, with_repo=True):
         ws = str(tmp_path / "ws")
         main(["--workspace", ws, "init"])
@@ -340,7 +340,7 @@ class TestDocumentCommand:
         ws = self._setup(tmp_path)
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "document", "622", "--no-provider"]) == 0
+        assert main(["--workspace", ws, "gather", "622", "--no-provider"]) == 0
         out = capsys.readouterr().out
         assert "document updated" in out
         assert "billing: pending" in out
@@ -349,7 +349,7 @@ class TestDocumentCommand:
         ws = self._setup(tmp_path)
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "document", "622", "--show", "--no-provider"]) == 0
+        assert main(["--workspace", ws, "gather", "622", "--show", "--no-provider"]) == 0
         body = capsys.readouterr().out
         assert "# Ticket 622" in body
         assert "a.py" in body
@@ -359,7 +359,7 @@ class TestDocumentCommand:
         ws = self._setup(tmp_path, with_repo=False)
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "document", "nope", "--no-provider"]) == 4
+        assert main(["--workspace", ws, "gather", "nope", "--no-provider"]) == 4
         assert "no ticket" in capsys.readouterr().err
 
     def test_it_says_no_rules_were_identified_and_why(self, tmp_path, capsys):
@@ -371,7 +371,7 @@ class TestDocumentCommand:
         ws = self._setup(tmp_path)
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "document", "622", "--no-provider"]) == 0
+        assert main(["--workspace", ws, "gather", "622", "--no-provider"]) == 0
         out = capsys.readouterr().out
         assert "no rules identified" in out
         assert "no AI provider is configured" in out
@@ -381,7 +381,7 @@ class TestDocumentCommand:
         ws = self._setup(tmp_path)
         capsys.readouterr()
 
-        main(["--workspace", ws, "document", "622", "--show", "--no-provider"])
+        main(["--workspace", ws, "gather", "622", "--show", "--no-provider"])
         body = capsys.readouterr().out
         assert "## Business rules" in body
         assert "may well exist" in body
@@ -396,7 +396,7 @@ class TestDocumentCommand:
         monkeypatch.setenv("CONSTAT_AI_PROVIDER", "openai")
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "document", "622", "--no-provider"]) == 5
+        assert main(["--workspace", ws, "gather", "622", "--no-provider"]) == 5
         assert "does not implement" in capsys.readouterr().err
 
     def test_ticket_add_also_reports_the_rules_state(self, tmp_path, capsys):
@@ -436,7 +436,7 @@ class TestDocumentCommand:
         ws = self._setup(tmp_path)
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "document", "622", "--no-provider"]) == 0
+        assert main(["--workspace", ws, "gather", "622", "--no-provider"]) == 0
         out = capsys.readouterr().out
         assert "credential scan: no findings" in out
         assert "known formats only" in out
@@ -479,7 +479,7 @@ class TestDocumentCommand:
         self._configure_provider(monkeypatch)
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "document", "622", "--no-provider"]) == 5
+        assert main(["--workspace", ws, "gather", "622", "--no-provider"]) == 5
         err = capsys.readouterr().err
         assert "refusing to send" in err
         assert "a.py" in err
@@ -493,7 +493,7 @@ class TestDocumentCommand:
         self._configure_provider(monkeypatch)
         capsys.readouterr()
 
-        main(["--workspace", ws, "document", "622", "--no-provider"])
+        main(["--workspace", ws, "gather", "622", "--no-provider"])
         captured = capsys.readouterr()
         assert "AKIAIOSFODNN7EXAMPLE" not in captured.err
         assert "AKIAIOSFODNN7EXAMPLE" not in captured.out
@@ -504,7 +504,7 @@ class TestDocumentCommand:
         capsys.readouterr()
 
         code = main(
-            ["--workspace", ws, "document", "622", "--accept-scan-findings"]
+            ["--workspace", ws, "gather", "622", "--accept-scan-findings"]
         )
         assert code == 0
         out = capsys.readouterr().out
@@ -518,7 +518,7 @@ class TestDocumentCommand:
         ws = self._setup_with_secret(tmp_path)
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "document", "622", "--no-provider"]) == 0
+        assert main(["--workspace", ws, "gather", "622", "--no-provider"]) == 0
         out = capsys.readouterr().out
         assert "1 possible credential(s) found" in out
         assert "nothing was sent" in out

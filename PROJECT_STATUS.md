@@ -103,6 +103,36 @@ information existed on the path a **developer** uses (`rule proposals` at the te
 missing from the path a **business reviewer** uses. All four were found by reading the live surface
 or by being asked a plain question about it, and none by a test.
 
+**CON-134 is closed (D-136) — four findings from being asked where the flow could be simplified, and
+one of them was a defect.** `review` published the ticket page, the status page and the index, and
+**left the area pages stale.** Since CON-116 the status page is an *index* of areas, so a reader's
+path is status → area page and the area page carries the rules: a verdict recorded through `review
+--record-decisions` updated the count and not the page it counted. **The CON-119 failure exactly**,
+and what let it through is that no test asserted it — `publish_areas` was only ever called directly.
+Two tests now cover it and both fail when the call is removed.
+
+The other three were honesty rather than breakage. **`document` is renamed `gather`** — D-018 chose
+that word before D-111 and D-118 gave `review` and `publish` the pages people read, so the command
+named after the published artefact was the one that does not produce it. Retired rather than
+aliased (D-109's posture): `constat document` exits 2 naming the valid commands. **The demo stopped
+teaching `--no-provider`**, which D-060 exists to make unnecessary and which `demo.sh` passed on
+every call *after* setting `--reader mcp`. And **`LOOP.md` draws three steps instead of four** —
+`publish` was drawn as mandatory *because of* the defect above; with `review` refreshing everything,
+it is what you run when no ticket changed anything, after `baseline`. All five mermaid diagrams were
+verified with `mermaid.parse` under jsdom rather than assumed.
+
+**Suite 1642**, two new; 24 CLI invocations renamed across eight test files, with the MCP prompt
+name, the `document` table and the stored-document concept untouched — the renamed thing is one
+command. `demo.sh` exits 0.
+
+**Three merges were found and deliberately not done**, after the author challenged whether any
+actions could be combined: `config reader|merge-on-accept|target` → `config <key> [value]`,
+`message list|verify` → one command that lists with status, and `rule show` + `rule history` →
+`rule show --history`. 26 sub-actions would become 21. Raised as **CON-135**: each is a rename plus
+an argparse change plus a doc sweep, none fixes a defect, and all three break what people already
+type. My first answer was that nothing could be merged, which was wrong — I was reading the decision
+log rather than the surface.
+
 **Next smallest task:** **CON-99**, which now lands on a smaller store with no competing vocabulary.
 It needs a design session before a diff: a release line is a named set of refs, one per repository,
 and the shape was settled this session — `rule`/`rule_version` need no change, because "in effect"

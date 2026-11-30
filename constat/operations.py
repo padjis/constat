@@ -434,7 +434,7 @@ def bound_for_pr(body: str, reference: str, limit: int = PR_BODY_LIMIT) -> str:
         f"exceeds the {limit}-character limit for a pull-request body, which "
         "would otherwise be truncated silently.",
         "",
-        f"See it in full with `constat document {reference} --show`.",
+        f"See it in full with `constat gather {reference} --show`.",
         "",
         "---",
         "",
@@ -449,7 +449,7 @@ def bound_for_pr(body: str, reference: str, limit: int = PR_BODY_LIMIT) -> str:
             f"# Ticket {reference}\n\n"
             f"This document is {len(body)} characters and does not fit a "
             f"pull-request body ({limit}). Read it with "
-            f"`constat document {reference} --show`.\n"
+            f"`constat gather {reference} --show`.\n"
         )
     return bounded
 
@@ -2066,7 +2066,7 @@ def render_review(workspace: Workspace, reference: str) -> str:
         "",
         "The evidence this reading rests on is not published. It is a pointer "
         "to a commit rather than a copy of a diff, held in the workspace where "
-        "`constat rule show` and `constat document` reach it — a page of diffs "
+        "`constat rule show` and `constat gather` reach it — a page of diffs "
         "would look like an archive and is not one, because it is rewritten on "
         "every run.",
         "",

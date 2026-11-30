@@ -26,23 +26,26 @@ flowchart TD
 
     CIRCULATE["<b>constat review 402</b><br/>operator — a page per proposal under decisions/to-review/,<br/>each carrying one rule and the cases it decides"]
 
-    PUBLISH["<b>constat publish</b><br/>operator — the catalogue: the record of<br/>what was agreed (D-110)"]
+    REFRESH["<b>constat review 402</b> again, after the verdicts<br/>operator — the same command: it refreshes the status page,<br/>every area page and the index (CON-134)"]
 
-    WAYS["<b>Not in an MCP client?</b><br/>constat ticket add 402, then either a provider<br/>reads it or constat rule submit --from does"]
+    NOTICKET["<b>No ticket changed it?</b><br/>constat baseline &lt;area&gt; --as &lt;REF&gt; reads an area as it stands ·<br/>then constat publish, which is the only time you run it"]
+
+    WAYS["<b>Not in an MCP client?</b><br/>constat ticket add 402, then either a provider<br/>reads it or constat rule submit --from does.<br/>constat gather 402 re-reads it once more commits land"]
     DISCARD["<b>What the reading discards</b><br/>an anchor naming a path not in the evidence ·<br/>a near-duplicate, flagged not merged ·<br/>code leaking into business prose"]
     DOORS["<b>Two doors, and a model is behind neither</b><br/>constat rule accept 1 ·<br/>or write approved on that rule's own page, then<br/>constat review 402 --record-decisions"]
     REWORKNOTE["<b>Reject means inconclusive, not wrong</b><br/>another pull request is expected · the critique<br/>itself is NOT carried into the next reading — out of scope, D-129"]
 
     SETUP -.- WORK
     WORK --> DOC --> CIRCULATE --> DECIDE
-    DECIDE -->|"every rule decided"| PUBLISH
+    DECIDE -->|"every rule decided"| REFRESH
     DECIDE -.->|"not accepted — rework"| WORK
-    PUBLISH -->|"next ticket"| WORK
+    REFRESH -->|"next ticket"| WORK
 
     DOC -.- WAYS
     DOC -.- DISCARD
     DECIDE -.- DOORS
     DECIDE -.- REWORKNOTE
+    REFRESH -.- NOTICKET
 
     classDef cmd fill:#15181F,stroke:#15181F,color:#FFFFFF
     classDef people fill:#FFFFFF,stroke:#9AA5B1,color:#1C222B
@@ -51,19 +54,21 @@ flowchart TD
     classDef gap fill:#FAF0F1,stroke:#8C2F39,color:#8C2F39
     classDef setup fill:#F7F8FA,stroke:#9AA5B1,color:#404A56
 
-    class DOC,CIRCULATE,PUBLISH cmd
+    class DOC,CIRCULATE,REFRESH cmd
     class WORK people
     class DECIDE decide
-    class WAYS,DISCARD,DOORS note
+    class WAYS,DISCARD,DOORS,NOTICKET note
     class REWORKNOTE gap
     class SETUP setup
 ```
 
-Four steps and a decision. **`review` comes before the decision and `publish` after it**, which is
-the distinction that matters: the pages under `decisions/` are what you circulate to get a verdict,
-and `status.md` is the record of the verdicts already given. Everything else Constat can do is a
-question you ask of it, not a stage the work passes through — those are in
-[Any time](#any-time) below.
+**Three steps and a decision**, and `review` is two of them. It comes *before* the decision to
+circulate the pages under `decisions/` that a verdict is written on, and again *after* it to refresh
+the record — `status.md`, every area page and the index (CON-134). `publish` is not a step in this
+loop at all: it is what you run when **no ticket changed anything**, after `constat baseline`.
+That correction is CON-134's: the loop was drawn with four steps because `review` used to leave the
+area pages stale, so `publish` looked mandatory. Everything else Constat can do is a question you
+ask of it rather than a stage the work passes through — those are in [Any time](#any-time) below.
 
 ---
 
@@ -91,8 +96,9 @@ reimplements an operation.
 | **By hand** | `constat ticket add 402`, then `constat rule submit 402 --from reading.json` | nothing — any model, anywhere, or no model at all |
 
 With no provider configured the evidence path still runs in full. The two commands whose purpose
-*is* to produce rules — `document` and `ticket add` — refuse with exit 5 rather than reporting that
-no rules were identified.
+*is* to produce rules — `gather` and `ticket add` — refuse with exit 5 rather than reporting that
+no rules were identified. On a workspace set to read through an agent they do not refuse and need no
+flag, because the question was answered once at `init` (D-060).
 
 ## At the decision: two doors
 
@@ -146,7 +152,8 @@ None of these are stages in the loop. They are questions you ask of the catalogu
 | Command | Answers |
 | --- | --- |
 | `constat state` | what the product does now, and what is agreed but not yet shipped |
-| `constat publish` | the same picture, as `status.md` plus a page per area, for the people the documentation is for |
+| `constat publish` | the same picture as pages, for the people the documentation is for. Needed only when no ticket changed anything — `review` refreshes all of it otherwise (CON-134) |
+| `constat gather 402` | re-reads a ticket once more commits land. `ticket add` already gathered once (D-033) |
 | `constat rule proposals` | everything awaiting a decision, across every ticket |
 | `constat rule show R-1` | one rule as the catalogue holds it |
 | `constat rule history R-1` | every accepted version of one rule, by citation or name |
@@ -171,8 +178,9 @@ Named here so the diagram above is not read as a finished machine.
 
 `demo.sh` runs this loop end to end with no API key and no network, against a throwaway repository.
 It covers setup, the reading by hand, the queue, the decision, `state`, a second reading that
-revises the rule, checkpoints, and three refusals. **It does not run `publish`** — that step is
-exercised by the test suite against a bare repository, not by the demo.
+revises the rule, checkpoints, and three refusals. **It publishes nothing** — reaching a
+documentation target needs somewhere to write, so that half is exercised by the test suite against a
+bare repository rather than by the demo.
 
 ---
 

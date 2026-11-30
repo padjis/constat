@@ -279,7 +279,7 @@ constat review 622                              # where the business audience re
 this works end to end — and it is how the pipeline is tested, because it needs no key:
 
 ```
-constat document 622 --payload > payload.json   # evidence out, through the gate
+constat gather 622 --payload > payload.json     # evidence out, through the gate
 #   …any model, anywhere, reads it…
 constat rule submit 622 --from reply.json       # grounded, stored, discards reported
 ```

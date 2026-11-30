@@ -8,6 +8,72 @@ Format: `## D-NNN · YYYY-MM-DD · Title` → **Decision**, **Context**, **Conse
 
 ---
 
+## D-136 · 2026-11-30 · `review` refreshes every page it counts, and `document` becomes `gather`
+
+**Closes CON-134. Amends D-018's choice of the word `document`, and D-111's division of labour
+between `review` and `publish`.**
+
+**Decision.** Four changes, from being asked where the flow could be simplified. One is a defect
+fix; the other three make the surface say what it does.
+
+**1 — `review` refreshes all three generated page kinds, not two.** It published the ticket page,
+the status page and the index, and **left the area pages alone**. Since CON-116 the status page is
+an *index* of areas rather than a listing of rules, so a business reader's path is status page →
+area page, and the area page is the one carrying the rules. A verdict recorded through `review
+--record-decisions` therefore updated the count and not the page it counted: the status page said
+*payments — 3 rules* while the payments page still held two.
+
+**This is the CON-119 failure exactly** — D-123 found that one *"by asking why the review pages were
+empty: the index listed four and the wiki held two."* What let it through is that **no test asserted
+it**: `publish_areas` was only ever called directly in tests, never through `review`. Two tests now
+cover it, and both fail when the call is removed.
+
+**2 — `document` is renamed `gather`.** D-018 chose `document` as the ticket-scoped verb and
+reserved `review` for the governance act. The first half has not aged well: since D-111 and D-118,
+`review` and `publish` write the pages people read while the ticket's *document* is the technical
+view that stays at the terminal. So the command named after the published artefact was the one that
+does not produce it. `gather` says what it does, matches `operations.gather` underneath, and leaves
+the MCP prompt free to keep the name `document` honestly — the prompt runs the whole loop (gather,
+read, submit), which is a different job from collecting evidence.
+
+**Retired rather than aliased**, the posture D-109 took for `analyse` and `snapshot`: `constat
+document` now exits 2 naming the valid commands.
+
+**3 — the demo stops teaching a flag the design removed.** D-060 made the reader a workspace
+setting so that no per-run flag is needed — `PROJECT_STATUS.md` has said *"no flag needed, ever"*
+since then — and `demo.sh` set `--reader mcp` and then passed `--no-provider` on every call anyway.
+Verified: on an MCP workspace `ticket add 402` exits 0 and reports *"no rules identified — this
+workspace reads through an agent"*. The demo is what a new person copies, so it was teaching the
+opposite of the decision. Dropping the flag also makes D-060 visible there for the first time.
+
+**4 — `LOOP.md` draws three steps instead of four.** `publish` was drawn as a mandatory stage after
+the decision **because of the defect in 1**: with the area pages stale, it really was necessary.
+With `review` refreshing everything, `publish` is what you run when **no ticket changed anything** —
+after `constat baseline` — which is an entry point rather than a stage. All five mermaid diagrams
+were verified to parse with `mermaid.parse` under jsdom rather than assumed, per `CONTRIBUTING.md`.
+
+**Consequences.**
+
+- No schema change. **1642 tests pass**, two new; 24 CLI invocations renamed across eight test
+  files, and the MCP prompt name, the `document` table and the stored-document concept left
+  untouched — the renamed thing is one command.
+- `demo.sh` exits 0 with the flag gone.
+- **Three merges were identified and not done**, on the author's challenge that the surface could be
+  smaller: `config reader|merge-on-accept|target` → `config <key> [value]` (three identical shapes
+  in front of a settings table), `message list|verify` → one command that lists *with* status, and
+  `rule show` + `rule history` → `rule show --history` (identical signatures, two views of one
+  object; D-107 already found this pair a correctness trap and fixed the arguments without asking
+  whether two commands were needed). That would take 26 sub-actions to 21. Raised as **CON-135**,
+  because it is a surface change with no defect behind it and this ticket had one.
+- **The four findings came from a question, not from the code.** Asked to find simplifications, the
+  defect in 1 fell out of comparing what `review` publishes against what `publish` publishes — two
+  lists that should have matched and never had a test saying so. That is the fifth time this
+  register records a defect found by reading the surface rather than by running the suite.
+
+**Status.** accepted
+
+---
+
 ## D-135 · 2026-11-30 · A decision page carries the exact words the user is shown
 
 **Closes CON-133. Extends D-130's reasoning to the field it missed; D-082 is unchanged.**

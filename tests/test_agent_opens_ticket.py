@@ -282,9 +282,9 @@ class TestTheChangeIsNarrow:
 
     def test_the_cli_still_refuses_an_unknown_ticket(self, clean: str):
         """Off by default. A person who mistypes a reference should be told,
-        not handed a new ticket — and `constat document` is where that
+        not handed a new ticket — and `constat gather` is where that
         happens."""
-        code = main(["--workspace", clean, "document", "999", "--no-provider"])
+        code = main(["--workspace", clean, "gather", "999", "--no-provider"])
 
         assert code == 4
         assert tickets(clean) == []

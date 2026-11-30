@@ -1,6 +1,6 @@
 """Tests for rendering the document from stored state (CON-56).
 
-The bug this closes was a lie rather than a gap. `constat document 622 --show`
+The bug this closes was a lie rather than a gap. `constat gather 622 --show`
 printed *"no rules were identified"* while the catalogue held a rule with three
 versions and that ticket had rule proposals waiting — because the body rendered
 from the current run's `Interpretation` instead of from the workspace. A
@@ -247,7 +247,7 @@ class TestItWorksAsAPullRequestBody:
 
         assert "Omitted here" in bounded
         assert "truncated silently" in bounded
-        assert "constat document 622 --show" in bounded  # how to see it all
+        assert "constat gather 622 --show" in bounded  # how to see it all
 
     def test_the_business_half_is_never_trimmed(self):
         """It is the half a reviewer decides from."""
@@ -267,7 +267,7 @@ class TestItWorksAsAPullRequestBody:
 
         assert len(bounded) <= PR_BODY_LIMIT
         assert "does not fit a pull-request body" in bounded
-        assert "constat document 622 --show" in bounded
+        assert "constat gather 622 --show" in bounded
 
     def test_a_real_document_fits_comfortably(
         self, workspace: Workspace, tmp_path: Path

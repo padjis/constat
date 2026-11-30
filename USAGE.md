@@ -145,7 +145,7 @@ mention yet — not started, or tracked where Constat cannot see — say so:
 constat ticket add 622 --even-if-absent
 ```
 
-The CLI's own `constat document <REF>` keeps refusing an unknown ticket, for the same reason.
+The CLI's own `constat gather <REF>` keeps refusing an unknown ticket, for the same reason.
 
 `--no-provider` still exists, but you no longer need it here. It is a per-run override for the
 genuine one-off — gathering evidence on a `provider` workspace without spending anything — and it
@@ -180,7 +180,7 @@ year.
 
 ```bash
 constat ticket add 622 --no-provider          # evidence only
-constat document 622 --payload > payload.json # redacted, credential-gated
+constat gather 622 --payload > payload.json   # redacted, credential-gated
 #  …any model, anywhere, reads it…
 constat rule submit 622 --from reply.json --provider claude --model opus-5
 ```
@@ -212,7 +212,7 @@ constat rule accept 1 --by emmanuel --rationale "matches the diff"
 constat rule reject 2 --by emmanuel
 constat rule history R-1            # every version, back to the reading and its evidence
 constat rule list                   # the catalogue
-constat document 622 --show         # the document
+constat gather 622 --show           # the document
 ```
 
 Three things that are not accidents:
@@ -261,7 +261,7 @@ Deciding is one folder, divided by state (D-128). A ticket page sits directly ab
 rules are decided on, so a wiki nests them — `630` with `26-an-article-that-…`, `27-…`, `28-…`
 beneath it — and both the folder and the filename say what they are without anything having to be
 opened. No page carries a file path or a diff: the evidence stays in the workspace, reached by
-`constat rule show` and `constat document` (D-118).
+`constat rule show` and `constat gather` (D-118).
 
 **A ticket moves when its last rule is decided**, from `to-review/` to `reviewed/`. That is a
 `git mv`, so nothing is lost — but a URL you pasted somewhere stops resolving. The index always
@@ -353,7 +353,7 @@ keeps product rule 7's "no stored credentials" true — Constat is never the thi
 `ticket add` refuses a second time; the ticket already exists. To re-read the same ticket:
 
 ```bash
-constat document 622
+constat gather 622
 ```
 
 It re-resolves the commits, re-reads the diffs, and proposes again. **Readings accumulate** — they

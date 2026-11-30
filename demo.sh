@@ -81,12 +81,13 @@ step "A workspace, and a repository to read"
 
 step "Gather what ticket 402 changed"
 note "read-only: nothing is written to the subject repository, ever"
-"$CONSTAT" ticket add 402 --no-provider
+note "no --no-provider flag: the workspace was told once, at init (D-060)"
+"$CONSTAT" ticket add 402
 
 step "The evidence, as it would leave the machine"
 note "identity never crosses the boundary (D-040); the payload is scanned for"
 note "credentials before it can be printed (D-047)"
-"$CONSTAT" document 402 --no-provider --payload | head -24
+"$CONSTAT" gather 402 --payload | head -24
 note "… truncated here; the full payload is what a model would read"
 
 # ------------------------------------------------------------- the reading
