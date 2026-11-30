@@ -442,7 +442,7 @@ class TestTheCommandLine:
         main(["--workspace", ws, "rule", "accept", "1", "--by", "emmanuel"])
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "rule", "history", "R-1"]) == 0
+        assert main(["--workspace", ws, "rule", "show", "R-1", "--history"]) == 0
         out = capsys.readouterr().out
         assert "v1" in out
         assert "accepted by emmanuel" in out
@@ -460,7 +460,7 @@ class TestTheCommandLine:
         ws = self._setup(tmp_path)
         capsys.readouterr()
 
-        assert main(["--workspace", ws, "rule", "history", "R-7"]) == 4
+        assert main(["--workspace", ws, "rule", "show", "R-7", "--history"]) == 4
         assert "no rule 'R-7'" in capsys.readouterr().err
 
     def test_accepting_an_unknown_reading_exits_four(self, tmp_path, capsys):

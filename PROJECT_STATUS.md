@@ -133,6 +133,32 @@ an argparse change plus a doc sweep, none fixes a defect, and all three break wh
 type. My first answer was that nothing could be merged, which was wrong — I was reading the decision
 log rather than the surface.
 
+**CON-135 is closed (D-137) — the three merges, and one of them fixed a defect.** **26 sub-actions
+become 20**, better than the 21 predicted, because `config` and `message` now have no subparsers at
+all. Each paid for itself beyond the count:
+
+- **`constat config [KEY] [VALUE]`** — three identical shapes in front of a settings table. Bare
+  `config` now shows **every** setting with its value, which the split could not do: it printed the
+  help, which lists the keys and none of the values. The cost is that argparse no longer validates
+  the value (the accepted set depends on the key), so it is validated in the runner with a refusal
+  naming the key, the value and the alternatives. One test moved from asserting `SystemExit` to
+  asserting the behaviour — the stronger claim, and the old one pinned argparse rather than the
+  product.
+- **`constat message`**, with `--no-verify`. Nothing wanted the list without its status, and the
+  status already had an honest third answer. Joined on the **text**, which is a message's identity
+  (D-082) — `ref` is the obvious key and is wrong, because a message accepted before it was cited
+  has none.
+- **`rule show [--history]`**, and **this one fixed a defect.** `show` used raw `catalogue.find`
+  while `history` used `_resolve_rule`, so `rule show AR-2` answered *no rule* for an area label the
+  page had just shown the reader, while `rule history AR-2` worked. That is the family D-107 fixed
+  for arguments and missed here. **1653 tests**, eleven new.
+
+**Worth recording about how this went:** asked whether any actions could be merged, I said no and
+defended each pair out of the decision log. The author pushed back; reading the surface instead
+found all three in a few minutes. D-136 recorded the same lesson for a defect the same day. **The
+decision log says why a thing was built, never whether it still earns its shape** — and I have now
+reached for it twice in one session as though it did.
+
 **Next smallest task:** **CON-99**, which now lands on a smaller store with no competing vocabulary.
 It needs a design session before a diff: a release line is a named set of refs, one per repository,
 and the shape was settled this session — `rule`/`rule_version` need no change, because "in effect"

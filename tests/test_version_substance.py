@@ -203,7 +203,7 @@ class TestRuleHistoryOutput:
         capsys.readouterr()
         with Workspace.open(home) as ws:
             cite = Catalogue(ws).by_id(rule_id).ref
-        main(["--workspace", str(home), "rule", "history", cite])
+        main(["--workspace", str(home), "rule", "show", cite, "--history"])
         out = capsys.readouterr().out
 
         assert "behaviours (2):" in out
@@ -232,7 +232,7 @@ class TestRuleHistoryOutput:
         capsys.readouterr()
         with Workspace.open(home) as ws:
             cite = Catalogue(ws).by_id(rule_id).ref
-        main(["--workspace", str(home), "rule", "history", cite])
+        main(["--workspace", str(home), "rule", "show", cite, "--history"])
         out = capsys.readouterr().out
 
         assert "gathered none, or it predates evidence pointers" in out

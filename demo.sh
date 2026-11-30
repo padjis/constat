@@ -129,7 +129,7 @@ step "The rule, as the catalogue now holds it"
 step "Its message, checked against the code"
 note "the most verifiable thing a rule carries: either the text is in the"
 note "code or it is not (D-083)"
-"$CONSTAT" message verify
+"$CONSTAT" message
 
 # ------------------------------------------------------- the current picture
 
@@ -170,7 +170,7 @@ JSON
 
 step "What changed between the two versions"
 note "compared by the identity of each detail, never by position (D-078)"
-"$CONSTAT" rule history R-1
+"$CONSTAT" rule show R-1 --history
 
 step "And what the catalogue has done since the checkpoint"
 "$CONSTAT" checkpoint changes

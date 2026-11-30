@@ -148,9 +148,17 @@ class TestTheSettingIsValidated:
             with pytest.raises(InvalidInput, match="must be one of"):
                 Settings(ws).set_reader("telepathy")
 
-    def test_the_cli_refuses_one_too(self, home):
-        with pytest.raises(SystemExit):   # argparse choices
-            main(["--workspace", home, "config", "reader", "telepathy"])
+    def test_the_cli_refuses_one_too(self, home, capsys):
+        """Validated in the runner since CON-135, because the accepted set
+        depends on the key — so this asserts the *behaviour* rather than
+        argparse's SystemExit: exit 2, and a message naming the alternatives.
+        That is the stronger assertion, and it is what the refusal has to
+        keep being worth."""
+        assert main(["--workspace", home, "config", "reader", "telepathy"]) == 2
+
+        err = capsys.readouterr().err
+        assert "telepathy" in err
+        assert "mcp" in err and "provider" in err
 
     def test_settings_are_not_append_only(self, home):
         """Deliberately unlike every other table here. A setting says how the
@@ -226,3 +234,59 @@ class TestTheNoRulesNoteMatchesTheReader:
             body = TicketStore(ws).document("622").body
 
         assert "not a fault" in body
+
+
+class TestOneConfigCommand:
+    """`config` is one command over a settings table (CON-135, D-137).
+
+    Three keys had identical shapes — a value, omitted to show it — and the
+    split meant nothing could print them all, which is the first question
+    anybody has about a workspace they did not set up.
+    """
+
+    def test_bare_config_shows_every_setting(self, home, capsys):
+        """What the split could not answer: it printed the help, which lists
+        the keys and none of the values."""
+        capsys.readouterr()
+
+        assert main(["--workspace", home, "config"]) == EXIT_OK
+
+        out = capsys.readouterr().out
+        assert "reader:" in out
+        assert "merge-on-accept:" in out
+        assert "target:" in out
+
+    def test_one_key_still_shows_just_that_one(self, home, capsys):
+        capsys.readouterr()
+
+        assert main(["--workspace", home, "config", "reader"]) == EXIT_OK
+
+        out = capsys.readouterr().out
+        assert "reader:" in out
+        assert "merge-on-accept" not in out
+
+    def test_unset_is_refused_on_a_key_that_always_has_a_value(
+        self, home, capsys
+    ):
+        """`--unset` belongs to `target` alone. Silently ignoring it on
+        another key would leave somebody believing they had cleared it."""
+        capsys.readouterr()
+
+        assert main(["--workspace", home, "config", "reader", "--unset"]) == 2
+
+        err = capsys.readouterr().err
+        assert "cannot be unset" in err
+
+    def test_unset_without_a_key_is_refused(self, home, capsys):
+        capsys.readouterr()
+
+        assert main(["--workspace", home, "config", "--unset"]) == 2
+
+        assert "needs a key" in capsys.readouterr().err
+
+    def test_an_unknown_key_is_refused_by_the_parser(self, home):
+        """The key *is* a closed set, so argparse still validates it — only
+        the value had to move into the runner, because what it accepts
+        depends on the key."""
+        with pytest.raises(SystemExit):
+            main(["--workspace", home, "config", "nonsense"])

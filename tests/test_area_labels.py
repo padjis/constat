@@ -129,11 +129,50 @@ class TestItResolves:
         home = str(Path(subject.path).parent)
         capsys.readouterr()
 
-        assert main(["--workspace", home, "rule", "history", "PA-1"]) == 0
+        assert main(["--workspace", home, "rule", "show", "PA-1", "--history"]) == 0
         by_label = capsys.readouterr().out
-        assert main(["--workspace", home, "rule", "history", "R-1"]) == 0
+        assert main(["--workspace", home, "rule", "show", "R-1", "--history"]) == 0
 
         assert by_label == capsys.readouterr().out
+
+    def test_show_resolves_a_label_too_since_the_merge(
+        self, subject, capsys
+    ) -> None:
+        """An inconsistency CON-135 fixed on the way (D-137).
+
+        `rule show` used raw `catalogue.find`, so a reader who quoted the
+        `AR-2` the area page had just shown them got "no rule" — while
+        `rule history AR-2` worked, because that path went through
+        `_resolve_rule`. D-107 fixed this family for arguments and missed it
+        here. Merging the two commands put `show` on the shared resolver.
+        """
+        from constat.cli import main
+
+        _accept_in(subject, "daily-limit", "payments")
+        home = str(Path(subject.path).parent)
+        capsys.readouterr()
+
+        assert main(["--workspace", home, "rule", "show", "PA-1"]) == 0
+        by_label = capsys.readouterr().out
+        assert main(["--workspace", home, "rule", "show", "R-1"]) == 0
+
+        assert by_label == capsys.readouterr().out
+
+    def test_show_refuses_a_bare_number_too(self, subject, capsys) -> None:
+        """The other half of the shared resolver, and the one that matters:
+        a bare number addresses a proposal elsewhere in this CLI, and taking
+        it as a rule's row id is the trap CON-81 named."""
+        from constat.cli import main
+
+        _accept_in(subject, "daily-limit", "payments")
+        capsys.readouterr()
+
+        code = main(
+            ["--workspace", str(Path(subject.path).parent), "rule", "show", "1"]
+        )
+
+        assert code == 2
+        assert "R-1" in capsys.readouterr().err
 
     def test_an_unknown_label_is_refused(self, subject, capsys) -> None:
         from constat.cli import main
@@ -143,7 +182,7 @@ class TestItResolves:
 
         code = main(
             ["--workspace", str(Path(subject.path).parent),
-             "rule", "history", "ZZ-9"]
+             "rule", "show", "ZZ-9", "--history"]
         )
 
         assert code == 4

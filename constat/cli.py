@@ -28,6 +28,17 @@ from .errors import (
 from .evidence import collect_evidence, describe_commit
 from .models import Rule
 from .store import OFF, ON, READER_MCP, READERS, SWITCH, Settings
+
+#: The settings `constat config` shows and sets, and the values each accepts.
+#: One table rather than three subcommands (CON-135). `None` as the accepted
+#: values means free text — a target is a URL nobody here validates, because
+#: the only honest check is trying to reach it, which a read command must not
+#: do.
+SETTING_KEYS: dict[str, tuple[str, ...] | None] = {
+    "reader": READERS,
+    "merge-on-accept": SWITCH,
+    "target": None,
+}
 from .store import (
     Areas,
     Catalogue,
@@ -143,8 +154,32 @@ def build_parser() -> argparse.ArgumentParser:
 
     rule_actions.add_parser("list", help="list rules in the catalogue")
 
-    rule_show = rule_actions.add_parser("show", help="show one rule")
-    rule_show.add_argument("name", metavar="NAME")
+    rule_show = rule_actions.add_parser(
+        "show",
+        help="show one rule, as it stands or across every accepted version",
+        description=(
+            "The rule as the catalogue holds it now. With `--history`, every "
+            "accepted version instead, and what moved between them.\n\n"
+            "`rule history` was a second command until CON-135 — same "
+            "argument, same object, two views of it. D-107 had already found "
+            "the pair a correctness trap and fixed the arguments without "
+            "asking whether two commands were needed."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    rule_show.add_argument(
+        "rule",
+        metavar="RULE",
+        help=(
+            "the rule's citation (R-7), its area label (AR-2) or its name. A "
+            "bare number is refused."
+        ),
+    )
+    rule_show.add_argument(
+        "--history",
+        action="store_true",
+        help="every accepted version, and what changed between them",
+    )
 
     rule_submit = rule_actions.add_parser(
         "submit",
@@ -237,15 +272,6 @@ def build_parser() -> argparse.ArgumentParser:
     rule_retire.add_argument(
         "--by", default=None, metavar="WHO",
         help="who is deciding. Taken from your git identity when omitted, and recorded as inferred rather than stated (D-061).",
-    )
-
-    rule_history = rule_actions.add_parser(
-        "history", help="show every accepted version of a rule"
-    )
-    rule_history.add_argument(
-        "rule",
-        metavar="RULE",
-        help="the rule's citation (R-7) or its name. A bare number is refused.",
     )
 
     rule_proposals = rule_actions.add_parser(
@@ -621,55 +647,50 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Settings belong to a setup rather than to a run. They say how "
             "this workspace is operated and never what anyone decided, so "
-            "unlike decisions they can be changed."
+            "unlike decisions they can be changed.\n\n"
+            "Run with no arguments to see every setting and its current "
+            "value. Three keys exist:\n\n"
+            "  reader           who reads the evidence — `mcp` (an agent, "
+            "through `constat mcp`) or `provider` (Constat itself, needing "
+            "CONSTAT_AI_PROVIDER). Asked once here rather than on every "
+            "ticket (D-060).\n"
+            "  merge-on-accept  whether accepting a rule proposal merges the "
+            "ticket's branch into each registered repository's default branch "
+            "and pushes it (D-062). `off` by default: this is the one setting "
+            "that makes acceptance change a repository other people share.\n"
+            "  target           the documentation repository `review` and "
+            "`publish` write to (CON-108). Unset, it is derived from the "
+            "current repository's remote by the `.wiki.git` convention, which "
+            "is fine for one repository and awkward for a catalogue spanning "
+            "several. `--target` on a command still wins for a one-off.\n\n"
+            "Until CON-135 each key was its own subcommand. They were three "
+            "identical shapes in front of a settings table, and nothing could "
+            "show them all at once."
         ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    config_actions = config.add_subparsers(dest="config_action")
-    config_reader = config_actions.add_parser(
-        "reader", help="show or set who reads the evidence"
+    config.add_argument(
+        "key",
+        nargs="?",
+        default=None,
+        metavar="KEY",
+        choices=sorted(SETTING_KEYS) + [None],
+        help="reader, merge-on-accept or target. Omit to show them all.",
     )
-    config_reader.add_argument(
-        "value", nargs="?", choices=sorted(READERS), default=None,
-        help="omit to show the current value",
+    config.add_argument(
+        "value",
+        nargs="?",
+        default=None,
+        metavar="VALUE",
+        help="omit to show the current value of that one key",
     )
-    config_merge = config_actions.add_parser(
-        "merge-on-accept",
-        help="show or set whether accepting a rule proposal lands the branch",
-        description=(
-            "When on, accepting a rule proposal merges the ticket's branch "
-            "into each registered repository's default branch and pushes it "
-            "(D-062). Off by default: acceptance otherwise writes to the "
-            "workspace and nothing else, and this is the one setting that "
-            "makes it change a repository other people share."
-        ),
-    )
-    config_merge.add_argument(
-        "value", nargs="?", choices=sorted(SWITCH), default=None,
-        help="omit to show the current value",
-    )
-    config_target = config_actions.add_parser(
-        "target",
-        help="show or set where documentation is published",
-        description=(
-            "The documentation repository `review` and `publish` write to "
-            "(CON-108). Unset, the target is derived from the current "
-            "repository's remote by the `.wiki.git` convention — which is "
-            "fine for one repository and awkward for a catalogue spanning "
-            "several, where no single remote is the obvious home. `--target` "
-            "on a command still wins over this for a one-off."
-        ),
-    )
-    config_target.add_argument(
-        "value", nargs="?", default=None,
-        metavar="URL",
-        help="omit to show the current value",
-    )
-    config_target.add_argument(
+    config.add_argument(
         "--unset",
         action="store_true",
         help=(
             "forget the configured target, so it is derived from the "
-            "repository's remote again"
+            "repository's remote again. `target` only — the other two always "
+            "have a value"
         ),
     )
 
@@ -790,19 +811,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     message = subparsers.add_parser(
         "message",
-        help="list the user-facing messages, or check them against the code",
+        help="the user-facing messages, with each one checked against the code",
         description=(
-            "Messages are the exact text the product shows a user, stored once "
-            "and cited (M-7). `verify` searches every registered repository at "
-            "its mainline for each message's wording: a message found nowhere "
-            "is reported, never refused, because text can be assembled, "
-            "translated or held in a resource file this cannot see."
+            "Messages are the exact text the product shows a user, stored "
+            "once and cited (M-7). Each is searched for in every registered "
+            "repository at its mainline: a message found nowhere is "
+            "**reported, never refused**, because text can be assembled, "
+            "translated or held in a resource file this cannot see.\n\n"
+            "Listing and checking were two subcommands until CON-135. There "
+            "is no reason to want the list without its status — and checking "
+            "already has an honest third answer, `cannot be checked`, for a "
+            "message with no literal run long enough to search for (D-083)."
         ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    message_actions = message.add_subparsers(dest="message_action", metavar="ACTION")
-    message_actions.add_parser("list", help="list every stored message")
-    message_actions.add_parser(
-        "verify", help="check each message's wording against the code"
+    message.add_argument(
+        "--no-verify",
+        action="store_true",
+        help=(
+            "list the messages without reading any repository. Faster, and "
+            "the answer is shorter: it cannot say whether the product still "
+            "says these words"
+        ),
     )
 
     area = subparsers.add_parser(
@@ -1295,7 +1325,7 @@ def _run_rule(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
                 print("the behaviour returns, accept a new rule for it.")
                 return EXIT_OK
 
-            if args.rule_action == "history":
+            if args.rule_action == "show" and args.history:
                 review = Review(workspace)
                 target, target_id = _resolve_rule(Catalogue(workspace), args.rule, workspace)
                 cite = target.ref or target.name
@@ -1423,10 +1453,12 @@ def _run_rule(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
                 )
 
             if args.rule_action == "show":
-                rule = catalogue.find(args.name)
-                if rule is None:
-                    print(f"{PROG}: error: no rule {args.name!r}.", file=sys.stderr)
-                    return EXIT_WORKSPACE
+                # Through `_resolve_rule` like every other rule-facing
+                # command (CON-135). It used raw `catalogue.find`, so
+                # `rule show AR-2` failed on an area label the page had just
+                # shown the reader, while `rule history AR-2` worked — the
+                # inconsistency D-107 fixed for arguments and missed here.
+                rule, _ = _resolve_rule(catalogue, args.rule, workspace)
                 _print_rule(rule)
                 return EXIT_OK
 
@@ -1827,12 +1859,20 @@ def _report_changes(checkpoint, changes, include_unchanged: bool) -> int:
 
 
 def _run_message(args: argparse.Namespace) -> int:
-    """List the stored messages, or check their wording against the code."""
+    """The stored messages, each with its wording checked against the code.
+
+    One command rather than `list` and `verify` (CON-135). Nothing wanted the
+    list without the status, and the status has a third answer — `cannot be
+    checked` — so a message the search cannot reach is already reported
+    honestly rather than as a failure.
+
+    Two reads joined on the **text**, which is a message's identity (D-082):
+    the catalogue rows carry how many rules show it, and the check carries
+    where the wording was found. `ref` would be the obvious key and is wrong,
+    because a message accepted before it was cited has none.
+    """
     try:
         with Workspace.open(args.workspace) as workspace:
-            if args.message_action == "verify":
-                return _report_message_checks(verify_messages(workspace))
-
             rows = workspace.execute(
                 "SELECT m.ref, m.text, COUNT(rm.rule_id) AS rules "
                 "FROM message m "
@@ -1846,15 +1886,78 @@ def _run_message(args: argparse.Namespace) -> int:
                 print("it. Most rules show the user nothing, so this being")
                 print("empty is not a gap by itself.")
                 return EXIT_OK
-            print(f"{len(rows)} message(s):")
+
+            checks = () if args.no_verify else verify_messages(workspace)
+            by_text = {check.text: check for check in checks}
+
+            if args.no_verify:
+                print(f"{len(rows)} message(s), not checked:")
+            else:
+                print(f"{len(rows)} message(s), checked against mainline:")
+            print()
             for row in rows:
                 cite = row["ref"] or "(uncited)"
                 print(f'  {cite}  "{row["text"]}"')
-                print(f"      shown by {row['rules']} rule(s)")
+                shown = f"shown by {row['rules']} rule(s)"
+                check = by_text.get(row["text"])
+                if check is None:
+                    print(f"      {shown}")
+                    continue
+                print(f"      {shown} · {_describe_check(check)}")
+
+            if checks:
+                print()
+                for line in _message_summary(checks):
+                    print(line)
     except WorkspaceError as exc:
         print(f"{PROG}: error: {exc}", file=sys.stderr)
         return EXIT_WORKSPACE
     return EXIT_OK
+
+
+def _describe_check(check) -> str:
+    """One message's verification, in a clause that sits after the count."""
+    if check.verified:
+        where = ", ".join(f"{alias}:{path}" for alias, path in check.found_in[:3])
+        more = (
+            "" if len(check.found_in) <= 3
+            else f" and {len(check.found_in) - 3} more"
+        )
+        return f"found — {where}{more}"
+    if check.checkable:
+        return f'NOT FOUND — searched for "{check.fragment}"'
+    # A message that is almost entirely placeholder has no run long enough to
+    # be evidence. Saying so beats searching for "Refused" and calling the
+    # result a verification.
+    return "cannot be checked — no literal text long enough to search for"
+
+
+def _message_summary(checks) -> tuple[str, ...]:
+    """The counts, and what a miss does and does not mean."""
+    found = [c for c in checks if c.verified]
+    missing = [c for c in checks if c.checkable and not c.verified]
+    unverifiable = [c for c in checks if not c.checkable]
+
+    lines = [
+        f"{len(found)} found, {len(missing)} not found, "
+        f"{len(unverifiable)} not checkable."
+    ]
+    if missing or unverifiable:
+        lines += [
+            "",
+            "Not found is a finding, not a verdict. A message can be",
+            "assembled from fragments, translated, or held in a resource",
+            "file this search cannot reach — so this says where to look,",
+            "and a person decides whether the wording is wrong.",
+        ]
+    unreadable = checks[0].unreadable if checks else ()
+    if unreadable:
+        lines += [
+            "",
+            f"Could not read: {', '.join(unreadable)}. A message living there "
+            "would read as not found.",
+        ]
+    return tuple(lines)
 
 
 def _report_message_checks(checks) -> int:
@@ -2018,52 +2121,129 @@ def _run_state(args: argparse.Namespace) -> int:
 
 
 def _run_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Show or change a workspace setting."""
-    if args.config_action is None:
-        parser.parse_args(["config", "--help"])
-        return EXIT_USAGE
+    """Show every setting, show one, or change one (CON-135).
 
+    One command over a settings table, rather than a subcommand per key. The
+    three keys had identical shapes — a value, omitted to show it — and the
+    split meant nothing could print them all, which is the first question
+    anybody has about a workspace they did not set up.
+
+    The cost is that argparse no longer validates the value, because the
+    accepted set depends on the key. It is validated here instead, and the
+    refusal has to be at least as good as the one argparse wrote: it names the
+    key, what was given and what is accepted.
+    """
     try:
         with Workspace.open(args.workspace) as workspace:
             settings = Settings(workspace)
-            if args.config_action == "merge-on-accept":
-                return _run_config_merge(settings, args.value)
-            if args.config_action == "target":
-                return _run_config_target(settings, args)
-            if args.value is None:
-                print(f"reader: {settings.reader}")
-                if settings.reader == READER_MCP:
-                    print(
-                        "  An agent reads the evidence through `constat mcp`. "
-                        "No provider is needed and none is asked for."
-                    )
-                else:
-                    print(
-                        "  Constat reads the evidence itself. A rule-generating "
-                        "command refuses without CONSTAT_AI_PROVIDER set."
-                    )
-                return EXIT_OK
 
-            settings.set_reader(args.value)
-            print(f"reader: {args.value}")
-            if args.value == READER_MCP:
+            if args.key is None:
+                if args.unset:
+                    print(
+                        f"{PROG}: error: --unset needs a key. Only `target` "
+                        "can be unset; `reader` and `merge-on-accept` always "
+                        "have a value.",
+                        file=sys.stderr,
+                    )
+                    return EXIT_USAGE
+                return _show_every_setting(settings)
+
+            if args.unset and args.key != "target":
                 print(
-                    "\n`ticket add` and `document` will no longer ask for a "
-                    "provider. Your agent does the reading; accept or reject "
-                    "here, where no tool can."
+                    f"{PROG}: error: {args.key!r} cannot be unset — it always "
+                    f"has a value. Set it instead, to one of: "
+                    f"{', '.join(SETTING_KEYS[args.key] or ())}.",
+                    file=sys.stderr,
                 )
-            else:
-                print(
-                    "\nSet CONSTAT_AI_PROVIDER (and its key) so Constat can "
-                    "read the evidence itself."
-                )
-            return EXIT_OK
+                return EXIT_USAGE
+
+            accepted = SETTING_KEYS[args.key]
+            if args.value is not None and accepted is not None:
+                if args.value not in accepted:
+                    # The message argparse used to write, kept at least as
+                    # informative: the key, the value, and the alternatives.
+                    print(
+                        f"{PROG}: error: {args.value!r} is not a value for "
+                        f"{args.key!r}. Choose from: "
+                        f"{', '.join(sorted(accepted))}.",
+                        file=sys.stderr,
+                    )
+                    return EXIT_USAGE
+
+            if args.key == "merge-on-accept":
+                return _run_config_merge(settings, args.value)
+            if args.key == "target":
+                return _run_config_target(settings, args)
+            return _run_config_reader(settings, args.value)
     except InvalidInput as exc:
         print(f"{PROG}: error: {exc}", file=sys.stderr)
         return EXIT_USAGE
     except WorkspaceError as exc:
         print(f"{PROG}: error: {exc}", file=sys.stderr)
         return EXIT_WORKSPACE
+
+
+def _show_every_setting(settings: Settings) -> int:
+    """All three, with the explanation each one already carried.
+
+    What `constat config` with no arguments could not answer before CON-135:
+    it printed the help, which lists the keys and none of the values.
+    """
+    print(f"reader:           {settings.reader}")
+    print(
+        "  An agent reads the evidence through `constat mcp`."
+        if settings.reader == READER_MCP
+        else "  Constat reads the evidence itself, needing CONSTAT_AI_PROVIDER."
+    )
+    print(f"merge-on-accept:  {ON if settings.merge_on_accept else OFF}")
+    print(
+        "  Accepting a rule proposal pushes the ticket's branch into mainline."
+        if settings.merge_on_accept
+        else "  Accepting writes to the workspace and no repository."
+    )
+    target = settings.target
+    print(f"target:           {target if target is not None else 'not set'}")
+    print(
+        "  `review` and `publish` write here unless `--target` says otherwise."
+        if target is not None
+        else "  Derived from the current repository's remote, by the "
+        "`.wiki.git` convention."
+    )
+    print()
+    print("Change one with `constat config <key> <value>`.")
+    return EXIT_OK
+
+
+def _run_config_reader(settings: Settings, value: str | None) -> int:
+    """Show or set who reads the evidence (D-060)."""
+    if value is None:
+        print(f"reader: {settings.reader}")
+        if settings.reader == READER_MCP:
+            print(
+                "  An agent reads the evidence through `constat mcp`. "
+                "No provider is needed and none is asked for."
+            )
+        else:
+            print(
+                "  Constat reads the evidence itself. A rule-generating "
+                "command refuses without CONSTAT_AI_PROVIDER set."
+            )
+        return EXIT_OK
+
+    settings.set_reader(value)
+    print(f"reader: {value}")
+    if value == READER_MCP:
+        print(
+            "\n`ticket add` and `gather` will no longer ask for a "
+            "provider. Your agent does the reading; accept or reject "
+            "here, where no tool can."
+        )
+    else:
+        print(
+            "\nSet CONSTAT_AI_PROVIDER (and its key) so Constat can "
+            "read the evidence itself."
+        )
+    return EXIT_OK
 
 
 def _run_config_target(settings: Settings, args: argparse.Namespace) -> int:
@@ -2964,8 +3144,6 @@ def main(argv: list[str] | None = None) -> int:
         return _run_checkpoint(args)
 
     if args.command == "message":
-        if args.message_action is None:
-            args.message_action = "list"
         return _run_message(args)
 
     if args.command == "area":

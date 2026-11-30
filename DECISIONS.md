@@ -8,6 +8,73 @@ Format: `## D-NNN · YYYY-MM-DD · Title` → **Decision**, **Context**, **Conse
 
 ---
 
+## D-137 · 2026-11-30 · Three commands become three flags, and one of them fixed a defect
+
+**Closes CON-135. Amends D-060's surface (not its decision), D-107 and D-108's command shapes.**
+
+**Decision.** Three merges, taking **26 sub-actions to 20** — better than the 21 predicted, because
+two of the three collapse their subparsers entirely.
+
+**1 — `config reader|merge-on-accept|target` → `constat config [KEY] [VALUE] [--unset]`.** Three
+subcommands with identical shapes in front of a settings table. **Bare `constat config` now shows
+every setting with its value**, which the split could not do at all: it printed the help, which
+lists the keys and none of the values — and that is the first question anybody has about a workspace
+they did not set up.
+
+The cost is real and is paid in one place: argparse no longer validates the value, because the
+accepted set depends on the key. It is validated in the runner instead, and the refusal has to be at
+least as good as the one argparse wrote — it names the key, the value given and the alternatives.
+**One test changed from asserting `SystemExit` to asserting the behaviour** (exit 2, and a message
+naming both readers), which is the stronger assertion and was worth making: the old test pinned
+argparse's mechanism rather than the product's promise.
+
+**2 — `message list|verify` → `constat message`, with `--no-verify` for the fast path.** There was
+no reason to want the list without its status, and the status already has an honest third answer —
+*cannot be checked*, for a message with no literal run long enough to search for (D-083). So the
+listing carries it:
+
+```
+1 message(s), checked against mainline:
+
+  M-1  "Transfer declined — daily limit reached"
+      shown by 1 rule(s) · found — billing:limits.py
+
+1 found, 0 not found, 0 not checkable.
+```
+
+The two reads are joined on the **text**, which is a message's identity (D-082). `ref` is the
+obvious key and is wrong: a message accepted before it was cited has none, and a test strips the
+citations to pin that.
+
+**3 — `rule show` + `rule history` → `rule show [--history]`, and this one fixed a defect.**
+Identical signatures, same object, two views of it. But `show` resolved its argument with raw
+`catalogue.find` while `history` went through `_resolve_rule` — so **`rule show AR-2` answered "no
+rule" for an area label the area page had just shown the reader**, while `rule history AR-2` worked.
+`_resolve_rule` is a strict superset: it refuses a bare number (CON-81's trap) and resolves the
+derived area label (CON-118). Merging put `show` on it.
+
+**This is the family D-107 fixed and missed.** CON-103 was written because `rule history 1` meant
+row 1 while `rule accept 1` meant proposal 1; it made the arguments consistent and never asked
+whether two commands were needed — and left one of the two resolving differently. The confusion was
+a symptom.
+
+**Consequences.**
+
+- **1653 tests pass**, eleven new. 16 `rule history` invocations rewritten across seven files.
+- **The merges were proposed and refused once, by me.** Asked whether any actions could be merged, I
+  said no and defended each pair from the decision log. The author pushed back; reading the surface
+  instead found all three in a few minutes. D-136 recorded the same lesson for a defect. **The log
+  says why a thing was built, never whether it still earns its shape.**
+- No schema change, and nothing a reader of the catalogue sees is different.
+- **`checkpoint list`/`changes` was examined and left.** Mergeable in principle, but "which
+  checkpoints exist" and "what moved since the last one" produce very different output, and
+  conflating them makes the common answer longer. The weakest of the four candidates.
+- `demo.sh` exits 0 with both new forms.
+
+**Status.** accepted
+
+---
+
 ## D-136 · 2026-11-30 · `review` refreshes every page it counts, and `document` becomes `gather`
 
 **Closes CON-134. Amends D-018's choice of the word `document`, and D-111's division of labour

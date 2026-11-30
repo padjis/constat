@@ -120,14 +120,14 @@ class TestHistoryIsAddressedLikeEverythingElse:
         _accept(workspace, "daily-limit")
         capsys.readouterr()
 
-        assert _cli(workspace, "rule", "history", "R-1") == 0
+        assert _cli(workspace, "rule", "show", "R-1", "--history") == 0
         assert "daily-limit" in capsys.readouterr().out
 
     def test_a_name_works(self, workspace, capsys) -> None:
         _accept(workspace, "daily-limit")
         capsys.readouterr()
 
-        assert _cli(workspace, "rule", "history", "daily-limit") == 0
+        assert _cli(workspace, "rule", "show", "daily-limit", "--history") == 0
         assert "daily-limit" in capsys.readouterr().out
 
     def test_a_bare_number_is_refused(self, workspace, capsys) -> None:
@@ -139,14 +139,14 @@ class TestHistoryIsAddressedLikeEverythingElse:
         _accept(workspace, "daily-limit")
         capsys.readouterr()
 
-        assert _cli(workspace, "rule", "history", "1") == 2
+        assert _cli(workspace, "rule", "show", "1", "--history") == 2
         assert "is a number" in capsys.readouterr().err
 
     def test_the_refusal_names_both_accepted_forms(self, workspace, capsys) -> None:
         _accept(workspace, "daily-limit")
         capsys.readouterr()
 
-        _cli(workspace, "rule", "history", "1")
+        _cli(workspace, "rule", "show", "1", "--history")
 
         err = capsys.readouterr().err
         assert "R-1" in err
@@ -158,7 +158,7 @@ class TestHistoryIsAddressedLikeEverythingElse:
         _accept(workspace, "daily-limit")
         capsys.readouterr()
 
-        _cli(workspace, "rule", "history", "R-1")
+        _cli(workspace, "rule", "show", "R-1", "--history")
 
         assert "version(s) of R-1" in capsys.readouterr().out
 

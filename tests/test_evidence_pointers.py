@@ -240,8 +240,7 @@ class TestReporting:
         accepted = Review(ws).accept(result.stored[0], decided_by="emmanuel")
 
         capsys.readouterr()
-        main(["--workspace", str(clone.parent / "ws"), "rule", "history",
-              Catalogue(ws).by_id(accepted.rule_id).ref])
+        main(["--workspace", str(clone.parent / "ws"), "rule", "show", Catalogue(ws).by_id(accepted.rule_id).ref, "--history"])
         out = capsys.readouterr().out
 
         assert "read from 1 commit(s)" in out
@@ -265,8 +264,7 @@ class TestReporting:
         ws.execute("DELETE FROM run_commit")
 
         capsys.readouterr()
-        main(["--workspace", str(clone.parent / "ws"), "rule", "history",
-              Catalogue(ws).by_id(accepted.rule_id).ref])
+        main(["--workspace", str(clone.parent / "ws"), "rule", "show", Catalogue(ws).by_id(accepted.rule_id).ref, "--history"])
 
         assert "evidence: no commits recorded" in capsys.readouterr().out
 

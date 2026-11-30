@@ -156,8 +156,8 @@ None of these are stages in the loop. They are questions you ask of the catalogu
 | `constat gather 402` | re-reads a ticket once more commits land. `ticket add` already gathered once (D-033) |
 | `constat rule proposals` | everything awaiting a decision, across every ticket |
 | `constat rule show R-1` | one rule as the catalogue holds it |
-| `constat rule history R-1` | every accepted version of one rule, by citation or name |
-| `constat message verify` | the user-facing messages, checked against the code |
+| `constat rule show R-1 --history` | every accepted version of one rule, by citation, area label or name |
+| `constat message` | the user-facing messages, each checked against the code |
 | `constat baseline <area> --as <REF>` | documents an area no ticket changed. You read the repository; Constat grounds the anchors against mainline |
 | `constat ticket requirement` | records what a person says the work answers — supplied, never fetched |
 | `constat checkpoint take` / `checkpoint changes` | freezes the catalogue, and says what has moved since |

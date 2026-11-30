@@ -590,3 +590,80 @@ class TestMigrationFromSchema17:
 
         with Workspace.open(tmp_path / "ws") as ws:
             assert Catalogue(ws).find("daily-limit").messages == ()
+
+
+# -- one command, with the status (CON-135) ------------------------------------
+
+
+class TestOneCommandWithTheStatus:
+    """`message list` and `message verify` are one command (D-137).
+
+    Nothing wanted the list without its status, and the status already has an
+    honest third answer — `cannot be checked` — for a message with no literal
+    run long enough to search for (D-083). So the listing carries it.
+    """
+
+    def _cli(self, workspace, *args: str) -> int:
+        from constat.cli import main
+
+        return main(["--workspace", str(workspace.path.parent), *args])
+
+    def test_the_listing_carries_the_verification(
+        self, speaking_workspace, capsys
+    ) -> None:
+        _accept(speaking_workspace, (SHIPPED,), anchor_path="upload.py", alias="app")
+        capsys.readouterr()
+
+        assert self._cli(speaking_workspace, "message") == 0
+
+        out = capsys.readouterr().out
+        assert SHIPPED in out
+        assert "shown by 1 rule(s)" in out
+        assert "found — app:upload.py" in out
+        assert "1 found, 0 not found, 0 not checkable." in out
+
+    def test_a_message_the_code_does_not_show_is_reported_in_the_listing(
+        self, workspace, capsys
+    ) -> None:
+        """Not found is a finding and not a verdict (D-064's posture), so it
+        has to appear beside the message rather than in a separate command
+        somebody may not run."""
+        _accept(workspace, ("A wording that appears nowhere at all",))
+        capsys.readouterr()
+
+        self._cli(workspace, "message")
+
+        out = capsys.readouterr().out
+        assert "NOT FOUND" in out
+        assert "Not found is a finding, not a verdict." in out
+
+    def test_no_verify_lists_without_reading_any_repository(
+        self, speaking_workspace, capsys
+    ) -> None:
+        """The flag exists so the fast path is still reachable — and it says
+        it did not check, rather than printing a listing that looks checked."""
+        _accept(speaking_workspace, (SHIPPED,), anchor_path="upload.py", alias="app")
+        capsys.readouterr()
+
+        assert self._cli(speaking_workspace, "message", "--no-verify") == 0
+
+        out = capsys.readouterr().out
+        assert "not checked" in out
+        assert SHIPPED in out
+        assert "found —" not in out
+
+    def test_the_join_is_on_the_text_not_the_citation(
+        self, speaking_workspace, capsys
+    ) -> None:
+        """A message's identity is its exact text (D-082), and `ref` is the
+        wrong key: a message accepted before it was cited has none. Stripping
+        the citations must leave the status attached."""
+        _accept(speaking_workspace, (SHIPPED,), anchor_path="upload.py", alias="app")
+        speaking_workspace.execute("UPDATE message SET ref = NULL")
+        capsys.readouterr()
+
+        self._cli(speaking_workspace, "message")
+
+        out = capsys.readouterr().out
+        assert "(uncited)" in out
+        assert "found — app:upload.py" in out
