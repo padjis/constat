@@ -20,8 +20,11 @@ exist use `Review.accept`, which is the real path.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
+
+from constat.store.schema import MIGRATIONS
 
 # Committing requires an identity, and the machine's own config must not leak
 # into fixtures. Passed per-invocation rather than written to a config file.
@@ -140,105 +143,153 @@ APPEND_ONLY_TRIGGERS = {
 """Triggers that must come off before a column can be dropped, and go back on
 after. Only the ones a rewind actually trips."""
 
-REMOVED_AT: dict[int, tuple[int, tuple[str, ...]]] = {
-    24: (
-        21,
-        (
-        "CREATE TABLE release ("
-        " id INTEGER PRIMARY KEY,"
-        " name TEXT NOT NULL,"
-        " declared_by TEXT NOT NULL,"
-        " created_at TEXT NOT NULL)",
-        "CREATE UNIQUE INDEX idx_release_name ON release(name)",
-        "ALTER TABLE rule_version ADD COLUMN release_id INTEGER"
-        " REFERENCES release(id)",
-        "CREATE INDEX idx_rule_version_release ON rule_version(release_id)",
-        "CREATE TRIGGER release_is_append_only_update"
-        " BEFORE UPDATE ON release BEGIN"
-        " SELECT RAISE(ABORT,"
-        " 'release is append-only: declare another rather than editing this');"
-        " END",
-        "CREATE TRIGGER release_is_append_only_delete"
-        " BEFORE DELETE ON release BEGIN"
-        " SELECT RAISE(ABORT,"
-        " 'release is append-only: a release rule versions were agreed for cannot be removed');"
-        " END",
-        ),
-    ),
-}
-"""What each schema version **took away**: `gone_in -> (present_from, DDL)`.
+def _migration_effects() -> tuple[dict, dict, dict, int]:
+    """What each migration adds and takes away, read from `MIGRATIONS`.
 
-Both bounds are needed, and the one-bound version of this was wrong in a way
-that passed its first test. Restoring `release` for every rewind below 24 put
-it into a workspace wound back to 20 — where a real one has none, because
-migration 20 is what creates it — and migration 20 then failed on `table
-release already exists`. So the DDL is replayed only inside the window the
-thing actually existed in: `present_from <= to_version < gone_in`.
+    **Derived, because the hand-written version was wrong and nothing said so**
+    (CON-132, D-142). Three maps used to list the tables and columns each
+    migration introduced, maintained by whoever wrote the migration, and they
+    drifted: `attribution` was recorded as introduced at 8 when `MIGRATIONS[8]`
+    is what adds it — so it exists from 9. That off-by-one made a workspace at
+    8 unrewindable, and was invisible because nothing rewound that far. The
+    release line, added and removed in one day, needed an entry put into one
+    map and then moved to another: the same trap, set again.
 
-**Add an entry here when you write a migration that removes something.** This
-exists because CON-131 is the first migration to drop rather than add, and it
-broke the rewind: the helper could only undo additions, so a workspace wound
-back to 23 lacked the `release` table that a real schema-23 workspace has —
-and migration 23 then failed trying to drop it. The failure was in the helper,
-not in the migration, which is the kind of thing that gets "fixed" by making
-the migration tolerate a missing table. It should not: the end state is not
-the question, the fidelity of the wound-back workspace is.
+    A migration keyed `k` takes a workspace *from* `k` *to* `k + 1`, so
+    everything it creates exists from `k + 1`.
 
-`release_id` goes back on with `ALTER TABLE`, which appends — and that is
-where a real schema-21 workspace had it, for exactly the same reason.
-"""
+    Returns `(columns, tables, restores, rewindable_from)`:
 
-INTRODUCED_AT: dict[int, tuple[tuple[str, str], ...]] = {
-    23: (
-        ("rule_proposal_decision", "channel"),
-        ("rule_proposal_decision", "verification"),
-        ("rule_proposal_decision", "source_commit"),
-        ("rule_proposal_decision", "source_line"),
-    ),
-    8: (("rule_proposal_decision", "attribution"),),
-    10: (("rule_proposal", "relation"),),
-    11: (
-        ("rule_proposal", "area"),
-        ("rule", "area"),
-        ("rule_version", "area"),
-    ),
-    12: (
-        ("rule_proposal_anchor", "grounded_in"),
-        ("anchor", "grounded_in"),
-        ("rule_version_anchor", "grounded_in"),
-    ),
-    17: (("rule", "ref"),),
-    15: (
-        ("behaviour", "behaviour_no"),
-        ("example", "example_no"),
-        ("rule_version_behaviour", "behaviour_no"),
-        ("rule_version_example", "example_no"),
-    ),
-}
-"""Columns each schema version added, keyed by the version they first exist in.
+    - `columns[v]` — `(table, column)` pairs that exist from version `v`
+    - `tables[v]` — tables that exist from version `v`
+    - `restores[v]` — statements putting back what the migration *to* `v`
+      removed, each one the statement that had created the object
+    - `rewindable_from` — the oldest version a rewind can honestly build, one
+      past the newest migration that rebuilt a table. Migration 4 creates a
+      replacement, copies, drops the original and renames, and nothing should
+      try to invert that by pattern-matching.
 
-**Add an entry here when you add a migration.** A migration test builds a real
-workspace and winds it back, because hand-written DDL for an old schema tests
-the transcription rather than the migration — but winding back means undoing
-every later addition, and three separate tests were each doing that by hand.
-The third new migration in a row broke all of them, which is what this exists
-to stop."""
+    Only the statement shapes migrations actually use are parsed, and an
+    unrecognised one **raises**. Skipping it would let a rewind build a
+    workspace that never existed, which is worse than a test that will not run.
+    """
+    columns: dict[int, list[tuple[str, str]]] = {}
+    tables: dict[int, list[str]] = {}
+    restores: dict[int, list[str]] = {}
 
-TABLES_INTRODUCED_AT: dict[int, tuple[str, ...]] = {
-    22: ("requirement",),
-    8: ("setting",),
-    13: ("run_commit",),
-    14: ("rule_proposal_example", "rule_version_example", "example"),
-    16: ("area",),
-    20: ("checkpoint_rule", "checkpoint"),
-    19: ("rule_retirement",),
-    18: (
-        "message",
-        "rule_message",
-        "rule_proposal_message",
-        "rule_version_message",
-    ),
-}
+    # Every creating statement seen so far, by the object it creates, so a
+    # later DROP can be undone with whatever last made it. A trigger recreated
+    # with a corrected message appears twice, and the most recent is the one
+    # that stood immediately before the drop.
+    created: dict[tuple[str, str], str] = {}
+
+    create_table = re.compile(r"^CREATE TABLE (\w+)", re.I)
+    add_column = re.compile(r"^ALTER TABLE (\w+) ADD COLUMN (\w+)", re.I)
+    drop_column = re.compile(r"^ALTER TABLE (\w+) DROP COLUMN (\w+)", re.I)
+    create_other = re.compile(r"^CREATE (?:UNIQUE )?(INDEX|TRIGGER) (\w+)", re.I)
+    drop_other = re.compile(r"^DROP (TABLE|INDEX|TRIGGER) (\w+)", re.I)
+    data_only = re.compile(r"^(INSERT|UPDATE|DELETE)\b", re.I)
+    # A table rebuild — create a replacement, copy, drop the original, rename
+    # — is what migration 4 does, and nothing should try to invert it by
+    # pattern. A rewind cannot construct a workspace at or below such a
+    # version, and `REWINDABLE_FROM` below says so instead of a test pretending
+    # to cover it.
+    rebuild = re.compile(r"^ALTER TABLE (\w+) RENAME TO (\w+)", re.I)
+
+    not_invertible: list[int] = []
+
+    for version in sorted(MIGRATIONS):
+        arrives_at = version + 1
+        for statement in MIGRATIONS[version]:
+            text = " ".join(statement.split())
+
+            if rebuild.match(text):
+                not_invertible.append(arrives_at)
+                continue
+
+            match = create_table.match(text)
+            if match:
+                tables.setdefault(arrives_at, []).append(match.group(1))
+                created["table", match.group(1).lower()] = statement
+                continue
+
+            match = add_column.match(text)
+            if match:
+                table, column = match.group(1), match.group(2)
+                columns.setdefault(arrives_at, []).append((table, column))
+                created["column", f"{table}.{column}".lower()] = statement
+                continue
+
+            match = create_other.match(text)
+            if match:
+                created[match.group(1).lower(), match.group(2).lower()] = statement
+                continue
+
+            match = drop_other.match(text)
+            if match:
+                key = (match.group(1).lower(), match.group(2).lower())
+                if key in created:
+                    restores.setdefault(arrives_at, []).append(created[key])
+                continue
+
+            match = drop_column.match(text)
+            if match:
+                key = ("column", f"{match.group(1)}.{match.group(2)}".lower())
+                if key in created:
+                    restores.setdefault(arrives_at, []).append(created[key])
+                continue
+
+            if data_only.match(text):
+                # Shape is what a rewind reproduces. A migration's INSERT runs
+                # again on the way back up, so undoing it buys nothing.
+                continue
+
+            raise AssertionError(
+                f"migration {version} has a statement this helper cannot "
+                f"invert: {text[:80]!r}. Teach `_migration_effects` the shape "
+                "rather than letting a rewind build a workspace that never "
+                "existed."
+            )
+
+    # Dependency order, not drop order. A migration drops an index before the
+    # column it covers, because SQLite insists; putting it back means the
+    # reverse, and restoring in the order the drops appeared raised "no such
+    # column: release_id". Tables, then columns, then indexes, then triggers
+    # is sufficient for every shape here, and is checked by the test comparing
+    # a rewound workspace against a fresh one.
+    def rank(statement: str) -> int:
+        text = " ".join(statement.split()).upper()
+        if text.startswith("CREATE TABLE"):
+            return 0
+        if text.startswith("ALTER TABLE"):
+            return 1
+        if "INDEX" in text.split(" ", 3)[:3][-1] or text.startswith("CREATE UNIQUE INDEX"):
+            return 2
+        if "TRIGGER" in text:
+            return 3
+        return 2
+
+    for key in restores:
+        restores[key].sort(key=rank)
+
+    # The oldest version a rewind can honestly build. `not_invertible` already
+    # holds the version each rebuild *arrives at* — a workspace there has the
+    # rebuild behind it and needs only later migrations undone — so the newest
+    # of those is the floor, not one past it. Computed, so a future rebuild
+    # moves the boundary rather than quietly invalidating what the test claims.
+    floor = max(not_invertible) if not_invertible else min(MIGRATIONS)
+    return columns, tables, restores, floor
+
+
+INTRODUCED_AT, TABLES_INTRODUCED_AT, RESTORED_AT, REWINDABLE_FROM = (
+    _migration_effects()
+)
+"""Computed from `MIGRATIONS` rather than written by hand — see above.
+
+`RESTORED_AT[v]` replaces the old `REMOVED_AT`: a statement listed there is
+re-run when winding back to a version at or after the one that created the
+object and before the one that dropped it, which the loop below derives from
+the keys instead of carrying a `present_from` by hand."""
 
 
 def rewind_workspace(db: Path, to_version: int) -> None:
@@ -254,14 +305,37 @@ def rewind_workspace(db: Path, to_version: int) -> None:
         # Restored first, before any column is dropped: putting a table back
         # cannot depend on what is about to come off, but dropping a column
         # from a restored table could.
-        for gone_in, (present_from, statements) in sorted(REMOVED_AT.items()):
-            if not present_from <= to_version < gone_in:
+        #
+        # `gone_at` is the version the object stopped existing at, so anything
+        # dropped on the way *to* a version above the one we want has to come
+        # back. Whether it existed at `to_version` is then decided by the drop
+        # loops below, which take it away again if it arrived later.
+        for gone_at, statements in sorted(RESTORED_AT.items()):
+            if to_version >= gone_at:
                 continue
             for statement in statements:
+                # Replaced, not added. A migration that *recreates* an object
+                # — migration 26 corrects a trigger's message — leaves the
+                # fresh workspace holding the new version, so restoring the
+                # old one has to take it off first. Without this, winding back
+                # to 26 raised "trigger already exists".
+                shape = re.match(
+                    r"^CREATE (?:UNIQUE )?(TABLE|INDEX|TRIGGER) (\w+)",
+                    " ".join(statement.split()),
+                    re.I,
+                )
+                if shape is not None:
+                    connection.execute(
+                        f"DROP {shape.group(1).upper()} IF EXISTS {shape.group(2)}"
+                    )
                 connection.execute(statement)
 
         dropped_triggers: set[str] = set()
         for version, columns in sorted(INTRODUCED_AT.items(), reverse=True):
+            # `version` is the version the column exists *from*, so a
+            # workspace at `to_version` has it only if it arrived at or before
+            # then. The hand-written map was keyed one lower and this read
+            # `<=`, which is the off-by-one that made 8 unrewindable.
             if version <= to_version:
                 continue
             for table, column in columns:

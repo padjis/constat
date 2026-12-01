@@ -21,29 +21,33 @@ import pytest
 from constat.store import Workspace
 from constat.store.schema import MIGRATIONS, SCHEMA_VERSION, requires_sqlite
 
-from helpers import rewind_workspace
+from helpers import REWINDABLE_FROM, rewind_workspace
 
-EQUAL_FROM = 19
-"""The oldest schema a migrated workspace is known to match a fresh one from.
+EQUAL_FROM = REWINDABLE_FROM
+"""The oldest schema a migrated workspace is compared against a fresh one from.
 
-**Not a claim that older ones diverge harmlessly — a statement of what is
-checked.** The test this file inherited wound back to 20 only, so nothing below
-that was ever compared. Generalising it found real pre-existing drift at every
-point from 18 down, in two kinds:
+**Computed, and it is now every version a rewind can build** (CON-132, D-142).
+It was 19, written by hand, and the entry recording why said plainly that
+nothing below had ever been compared and that generalising the test found real
+drift at every point from 18 down — in two kinds:
 
-- **Column order** in `rule`, `behaviour`, `example`, `anchor`,
-  `rule_proposal`, `rule_version` and the two frozen detail tables. `ALTER
-  TABLE` appends, and the fresh DDL lists those columns where they read best,
-  so the two disagree on order from the migration that added each one.
-- **A trigger's message.** Migration 19 writes `rule_retirement is
-  append-only: a retirement cannot be undone`; the fresh DDL says `… undone —
-  accept a new rule`.
+- **Column order** in eight tables. `ALTER TABLE` appends, and the fresh DDL
+  listed each column where it read best, so the two disagreed from the
+  migration that added it. Settled by aligning the DDL to what the migrations
+  produce. Aligning the *data* instead would mean rebuilding the tables that
+  hold every frozen decision, which migration 23 already declined to do for a
+  smaller reason.
+- **A trigger's message.** Migration 19 wrote "a retirement cannot be undone";
+  the fresh DDL said "… undone — accept a new rule". Settled by migration 26,
+  which recreates the trigger, so a workspace that passed through 19 converges
+  instead of carrying the shorter text forever.
 
-Neither is a correctness bug today: no query depends on column order, and the
-trigger aborts identically either way. Both are exactly what this property
-exists to catch, so they are **raised as CON-132 and not fixed here** —
-CON-131 is a removal, and widening it into a schema-alignment pass is how a
-focused diff stops being one.
+**What is still not covered, and why it is a floor rather than a gap.**
+Migration 4 rebuilds a table — create a replacement, copy, drop the original,
+rename — and no helper should try to invert that by pattern-matching. So a
+rewind cannot construct a workspace at or below that version, and
+`REWINDABLE_FROM` is computed as one past it. A future rebuild moves the
+boundary by itself rather than quietly invalidating what this file claims.
 """
 
 
@@ -90,6 +94,156 @@ def _rewound(home: Path, to_version: int) -> Path:
         )
     rewind_workspace(home / "workspace.db", to_version)
     return home
+
+
+class TestNoCommaHidesInAComment:
+    """A comma inside a `CREATE TABLE` body breaks a later `DROP COLUMN`.
+
+    Found by misdiagnosing it (D-142). The first explanation was "a `--`
+    comment inside a `CREATE TABLE` breaks `DROP COLUMN`", written from one
+    error message and wrong: comments are fine, and so are parentheses inside
+    them. What breaks is a **comma**, in either comment style, because SQLite
+    rewrites the stored DDL by splitting column definitions on commas and does
+    not skip comment text. The comma reads as a column separator and the
+    rewritten DDL comes out malformed — "incomplete input".
+
+    It is latent, not immediate: the table works perfectly until something
+    drops a column from it, which may be months later and will be somebody
+    else's migration. `rule_version` carried one for a day, and that is the
+    table holding every frozen decision.
+
+    Not fixable in SQLite from here, and entirely avoidable: notes go above
+    the `CREATE TABLE`, not inside it.
+    """
+
+    def _table_bodies(self) -> dict[str, str]:
+        import re
+
+        from constat.store import schema as schema_module
+
+        source = Path(schema_module.__file__).read_text()
+        return {
+            match.group(1): match.group(2)
+            for match in re.finditer(
+                r"CREATE TABLE (\w+) \((.*?)^\);", source, re.M | re.S
+            )
+        }
+
+    def test_no_comment_inside_a_table_body_contains_a_comma(self) -> None:
+        offenders = []
+        for table, body in self._table_bodies().items():
+            for number, line in enumerate(body.split("\n"), 1):
+                comment = None
+                if line.strip().startswith("--"):
+                    comment = line.strip()
+                elif "--" in line:
+                    comment = line.split("--", 1)[1]
+                if comment and "," in comment:
+                    offenders.append(f"{table} line {number}: {comment.strip()[:60]}")
+
+        assert not offenders, (
+            "a comma inside a CREATE TABLE body breaks a later `ALTER TABLE "
+            "DROP COLUMN` with \"incomplete input\", even inside a comment. "
+            "Move the note above the CREATE TABLE.\n  " + "\n  ".join(offenders)
+        )
+
+    def test_the_failure_is_real_and_this_is_what_it_looks_like(self) -> None:
+        """Asserted against SQLite rather than taken on trust, because the
+        first explanation of this was wrong and plausible."""
+        connection = sqlite3.connect(":memory:")
+        connection.execute(
+            "CREATE TABLE t (\n a INTEGER,\n -- one, two\n b TEXT)"
+        )
+
+        with pytest.raises(sqlite3.OperationalError) as raised:
+            connection.execute("ALTER TABLE t DROP COLUMN b")
+
+        assert "incomplete input" in str(raised.value)
+        connection.close()
+
+    def test_without_the_comma_the_same_drop_succeeds(self) -> None:
+        """The control. It is the comma, not the comment."""
+        connection = sqlite3.connect(":memory:")
+        connection.execute(
+            "CREATE TABLE t (\n a INTEGER,\n -- one two\n b TEXT)"
+        )
+
+        connection.execute("ALTER TABLE t DROP COLUMN b")
+
+        assert [r[1] for r in connection.execute("PRAGMA table_info(t)")] == ["a"]
+        connection.close()
+
+
+class TestTheRewindCannotDriftFromTheMigrations:
+    """What CON-132 was really about (D-142).
+
+    The property below was only ever checked from version 19, and the rewind
+    that makes it checkable was driven by three maps a person maintained by
+    hand beside `MIGRATIONS`. They drifted, and nothing said so: `attribution`
+    was listed as introduced at 8 when `MIGRATIONS[8]` is what adds it, so a
+    workspace at 8 could not be wound back at all — invisible, because nothing
+    wound back that far. The release line, added and removed in one day, had to
+    be put into one map and then moved to another: the same trap re-set within
+    hours.
+
+    So the maps are derived from `MIGRATIONS`, and these tests are about the
+    derivation rather than the schema.
+    """
+
+    def test_a_statement_shape_it_cannot_invert_is_a_failure(self) -> None:
+        """Not a skip. A statement quietly ignored would let a rewind build a
+        workspace that never existed, and the property below would then be
+        proved about a fiction."""
+        import helpers
+
+        original = helpers.MIGRATIONS
+        helpers.MIGRATIONS = {1: ("VACUUM",)}
+        try:
+            with pytest.raises(AssertionError) as raised:
+                helpers._migration_effects()
+        finally:
+            helpers.MIGRATIONS = original
+
+        assert "cannot invert" in str(raised.value)
+
+    def test_a_column_is_dated_to_the_version_it_exists_from(self) -> None:
+        """`MIGRATIONS[8]` adds `attribution`, so it exists from 9. The
+        hand-written map said 8, which is the off-by-one that made 8
+        unrewindable."""
+        from helpers import INTRODUCED_AT
+
+        dated = {
+            version
+            for version, columns in INTRODUCED_AT.items()
+            if ("rule_proposal_decision", "attribution") in columns
+        }
+
+        assert dated == {9}
+
+    def test_the_floor_is_computed_from_the_migrations(self) -> None:
+        """Migration 4 rebuilds a table, and no helper should invert that by
+        pattern. The boundary moves by itself if another rebuild lands, rather
+        than leaving this file claiming coverage it has lost."""
+        from helpers import REWINDABLE_FROM
+
+        rebuilds = [
+            version
+            for version, statements in MIGRATIONS.items()
+            if any("RENAME TO" in " ".join(s.split()).upper() for s in statements)
+        ]
+
+        # The version the rebuild *arrives at*: a workspace there has it
+        # behind it and needs only later migrations undone.
+        assert REWINDABLE_FROM == max(rebuilds) + 1
+        assert REWINDABLE_FROM == 5
+
+    def test_every_version_above_the_floor_is_parametrised(self) -> None:
+        """The thing the old `EQUAL_FROM = 19` quietly excluded."""
+        from helpers import REWINDABLE_FROM
+
+        assert EQUAL_FROM == REWINDABLE_FROM
+        covered = [v for v in sorted(MIGRATIONS) if v >= EQUAL_FROM]
+        assert covered == list(range(REWINDABLE_FROM, max(MIGRATIONS) + 1))
 
 
 class TestAMigratedWorkspaceMatchesAFreshOne:

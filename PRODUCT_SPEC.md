@@ -162,19 +162,14 @@ These are invariants. A change that breaks one of them is a defect, not a trade-
 4. **Approval is explicit.** Generated content is a proposal, not official product knowledge.
 5. **History is durable.** Approved baselines and rejection decisions remain available and
    traceable.
-6. **Release streams are distinct.** Do not assume every branch or release follows one linear
-   timeline.
-   **Not yet met, recorded 2026-11-18 (D-076); intended, recorded 2026-11-19 (D-090):** the
-   implementation assumes exactly one mainline per repository, so this is an invariant the product
-   intends and the code does not hold. Stated here rather than left to be discovered. Supporting
-   parallel production lines is a schema question — a rule version in effect on one line and not
-   another — and is **staged work (CON-99)** rather than deferred indefinitely: asked directly, the
-   author confirmed an environment with long-lived release lines is one Constat must eventually
-   serve.
-   **Amended 2026-11-30 (D-133):** the *declared release* built for CON-85 is removed. It was never
-   what met this rule — it named a group of agreed versions and decided nothing — and leaving it in
-   place made the schema look as though parallel lines were partly addressed. Nothing in the store
-   now resembles support for them, which is the honest state until CON-99 lands.
+6. **Release streams are distinct.** ~~Do not assume every branch or release follows one linear
+   timeline.~~
+   **Retired 2026-12-01 (D-141).** The author's premise is that always one version of the product
+   is live at the same time, so there is one mainline worth measuring against and nothing to
+   reconcile. This was carried as "not yet met" (D-076) and then as "intended work" (D-090) for
+   twelve days; CON-99 built a release line on 2026-12-01 and it was removed the same day. An
+   invariant nobody intends to satisfy is not an invariant, and recording one made a limit look
+   like a debt. Parallel production lines are **out of scope**, stated in `LIMITS.md` § 3.
 7. **Security by design.** Start read-only, minimise permissions, never store credentials in project
    files.
    **Amended 2026-11-14 (D-062):** one path now writes to a subject repository. With the
@@ -237,9 +232,11 @@ that hides it. Each rendered document carries the same distinction in its own le
 **Superseded as the governing plan on 2026-11-19 (D-088).** Constat is built as a demonstration of
 practice rather than a product being taken to market, so the track below — discovery conversations,
 a design partner, two pilot commitments — is **not** what the project is measured against, and
-§ 8's signals are not the measure either. The tickets (CON-26, CON-27, CON-28) stay in the register,
-deferred rather than withdrawn, because the purpose could change again; `DISCOVERY.md` holds the
-script if it does.
+§ 8's signals are not the measure either. **The tickets (CON-26, CON-27, CON-28) were withdrawn on
+2026-12-01 (D-139)** — deferred for two weeks, then dropped, because a deferred ticket is a claim
+about the future and nobody intended to act on this one. `DISCOVERY.md` stays as a usable artefact,
+and nothing in the register points at it as pending work; if the purpose ever changes, the move is
+a new ticket rather than reviving one of these.
 
 What replaces it: whether a reader of the repository can follow why each thing is the way it is, and
 whether what is claimed is true — kept honest by Constat actually running on a real repository

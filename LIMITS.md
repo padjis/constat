@@ -48,16 +48,24 @@ when the repository looks like Git Flow: a default branch called `develop`, or a
 refusal, because what is detectable is a naming convention rather than a fact about a release
 process — and it is deliberately quiet for a repository that looks trunk-based. D-101
 
-**Product rule 6 is therefore unmet.** "Release streams are distinct" is an invariant the product
-states and the code does not hold. It is intended work rather than a deferred maybe (D-090, CON-99),
-and until it lands the limit stands.
+**Product rule 6 is retired, not unmet (D-141).** It said "release streams are distinct — do not
+assume one linear timeline", and was carried as an invariant the product intended and the code did
+not hold. The author's premise is that **always one version of the product is live at the same
+time**, so there is one mainline worth measuring against and nothing to reconcile. An invariant
+nobody intends to satisfy is not an invariant; recording it as intended work for twelve days made a
+limit look like a debt.
+
+**So parallel production lines are out of scope by premise**, not pending. What a reader needs to
+know is unchanged and is above: if your default branch is not your production line, Constat draws a
+confident wrong picture, and `repo add` warns when it looks like that.
 
 **A declared release used to sit here and no longer does.** Between D-102 and D-133 a rule version
 could be agreed for a named release, and it was worth saying that this did not lift the limit: those
 were several staging sets ahead of *one* trunk, which is coherent trunk-based development and not
 parallel production lines. The concept is removed (CON-131) because it decided nothing — so there is
 now no object in the schema that could be mistaken for support for parallel lines. The limit is
-unchanged and CON-99 is still what lifts it. D-076, D-133
+unchanged, and nothing lifts it: CON-99 built a release line on 2026-12-01 and D-141 removed it the
+same day, on the premise above. D-076, D-133, D-141
 
 **It needs SQLite 3.35 or later** (March 2021), because the migrations drop columns. Checked before
 a migration starts rather than discovered during one, and named here because it is a requirement of

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sqlite3
 
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 27
 
 MINIMUM_SQLITE = (3, 35, 0)
 """The SQLite release `ALTER TABLE ... DROP COLUMN` landed in (March 2021).
@@ -240,13 +240,20 @@ CREATE TABLE area (
 -- a public citation would then depend on rowids surviving every future table
 -- rebuild, and `rule` has already been rebuilt once (migration 4 -> 5). A
 -- citation that can shift is not a citation.
+-- **Column order follows what the migrations produce, not what reads best**
+-- (CON-132, D-142). `ALTER TABLE` can only append, so a column added by a
+-- migration sits at the end of a migrated workspace's table forever. Listing
+-- it where it belongs logically here made a fresh workspace and a migrated one
+-- two different shapes of the same table — the divergence CON-81's property
+-- claims not to exist. Aligning the DDL costs a little readability; aligning
+-- the data would mean rebuilding the tables that hold every frozen decision.
 CREATE TABLE rule (
     id          INTEGER PRIMARY KEY,
-    ref         TEXT,
     name        TEXT    NOT NULL,
     statement   TEXT    NOT NULL,
+    created_at  TEXT    NOT NULL,
     area        TEXT,
-    created_at  TEXT    NOT NULL
+    ref         TEXT
 );
 
 -- A rule proposal: a dated, attributed reading of the evidence one run
@@ -270,12 +277,12 @@ CREATE TABLE rule_proposal (
     name            TEXT    NOT NULL,
     statement       TEXT    NOT NULL,
     revises_rule_id INTEGER REFERENCES rule(id),
-    relation        TEXT    CHECK (relation IN ('establishes', 'revises', 'repairs')),
-    area            TEXT,
     provider        TEXT    NOT NULL,
     model           TEXT,
+    created_at      TEXT    NOT NULL,
     model_attested  INTEGER NOT NULL DEFAULT 0,
-    created_at      TEXT    NOT NULL
+    relation        TEXT    CHECK (relation IN ('establishes', 'revises', 'repairs')),
+    area            TEXT
 );
 -- `relation` says how a reading stands to the catalogue (D-065): it
 -- `establishes` a rule, `revises` one, or `repairs` one that was already true
@@ -368,14 +375,20 @@ CREATE TABLE rule_proposal_anchor (
 -- A reviewer who rewrites a verdict in a *new* commit is a new decision rather
 -- than a silent overwrite, and the recording path reports it instead of
 -- applying it when the proposal is already decided.
+-- Columns a migration added are appended here, not placed where they read
+-- best: `attribution` arrives at schema 9 and `channel` onwards at 23, and
+-- `ALTER TABLE` can only append, so this is where a migrated workspace has
+-- them (CON-132, D-142). This note is **outside** the parentheses because a
+-- comma inside a `CREATE TABLE` body breaks a later `DROP COLUMN` even when it
+-- is inside a comment — see the note above `rule_version` for the mechanism.
 CREATE TABLE rule_proposal_decision (
     id               INTEGER PRIMARY KEY,
     rule_proposal_id INTEGER NOT NULL REFERENCES rule_proposal(id),
     decision         TEXT    NOT NULL CHECK (decision IN ('accepted', 'rejected')),
     decided_by       TEXT    NOT NULL,
-    attribution      TEXT    NOT NULL DEFAULT 'stated',
     decided_at       TEXT    NOT NULL,
     rationale        TEXT,
+    attribution      TEXT    NOT NULL DEFAULT 'stated',
     channel          TEXT    NOT NULL DEFAULT 'cli'
                              CHECK (channel IN ('cli', 'git_pages')),
     verification     TEXT    NOT NULL DEFAULT 'asserted'
@@ -508,29 +521,38 @@ CREATE TABLE rule_retirement (
 -- `area` is frozen here beside the name and statement (D-070). Which business
 -- area a rule was understood to belong to is part of what a human accepted,
 -- and a later re-grouping must not rewrite what an earlier reviewer agreed to.
+-- A `release_id` stood last here between schema 21 and 24 (CON-131). A column
+-- a migration *adds* has to go at the end, because `ALTER TABLE` can only
+-- append — and a column a migration *drops* has to leave no gap, for the same
+-- reason. `tests/test_schema.py` compares a migrated workspace against a fresh
+-- one across every table, index and trigger.
+--
+-- **This note is outside the parentheses, and every note has to be** (D-142).
+-- A comma anywhere inside a `CREATE TABLE` body — including inside a comment,
+-- and in either comment style — makes a later `ALTER TABLE … DROP COLUMN` fail
+-- with "incomplete input". SQLite rewrites the stored DDL by splitting column
+-- definitions on commas and does not skip comment text, so a comma in a
+-- comment reads as a column separator. It sat inside this table for a day,
+-- where the next migration to drop a column from the table holding every
+-- frozen decision would have hit it. `tests/test_schema.py` now refuses it.
 CREATE TABLE rule_version (
     id                    INTEGER PRIMARY KEY,
     rule_id               INTEGER NOT NULL REFERENCES rule(id),
     version_no            INTEGER NOT NULL,
     name                  TEXT    NOT NULL,
     statement             TEXT    NOT NULL,
-    area                  TEXT,
     from_rule_proposal_id INTEGER NOT NULL REFERENCES rule_proposal(id),
     previous_version_id   INTEGER REFERENCES rule_version(id),
     created_at            TEXT    NOT NULL,
-    -- A `release_id` stood last here between schema 21 and 24 (CON-131). A
-    -- column a migration *adds* has to go at the end, because `ALTER TABLE`
-    -- can only append — and a column a migration *drops* has to leave no gap,
-    -- for the same reason. `tests/test_schema.py` compares a migrated
-    -- workspace against a fresh one across every table, index and trigger.
+    area                  TEXT,
     UNIQUE (rule_id, version_no)
 );
 
 CREATE TABLE rule_version_behaviour (
     id              INTEGER PRIMARY KEY,
     rule_version_id INTEGER NOT NULL REFERENCES rule_version(id) ON DELETE CASCADE,
-    behaviour_no    INTEGER,
-    description     TEXT    NOT NULL
+    description     TEXT    NOT NULL,
+    behaviour_no    INTEGER
 );
 
 -- The frozen numbers are what makes a diff between two versions possible, and
@@ -547,9 +569,9 @@ CREATE TABLE rule_version_message (
 CREATE TABLE rule_version_example (
     id              INTEGER PRIMARY KEY,
     rule_version_id INTEGER NOT NULL REFERENCES rule_version(id) ON DELETE CASCADE,
-    example_no      INTEGER,
     situation       TEXT    NOT NULL,
-    outcome         TEXT    NOT NULL
+    outcome         TEXT    NOT NULL,
+    example_no      INTEGER
 );
 
 CREATE TABLE rule_version_anchor (
@@ -571,9 +593,9 @@ CREATE TABLE rule_version_anchor (
 CREATE TABLE behaviour (
     id           INTEGER PRIMARY KEY,
     rule_id      INTEGER NOT NULL REFERENCES rule(id) ON DELETE CASCADE,
-    behaviour_no INTEGER,
     description  TEXT    NOT NULL,
     created_at   TEXT    NOT NULL,
+    behaviour_no INTEGER,
     UNIQUE (rule_id, description)
 );
 
@@ -591,10 +613,10 @@ CREATE TABLE rule_message (
 CREATE TABLE example (
     id          INTEGER PRIMARY KEY,
     rule_id     INTEGER NOT NULL REFERENCES rule(id) ON DELETE CASCADE,
-    example_no  INTEGER,
     situation   TEXT    NOT NULL,
     outcome     TEXT    NOT NULL,
     created_at  TEXT    NOT NULL,
+    example_no  INTEGER,
     UNIQUE (rule_id, situation)
 );
 
@@ -606,8 +628,8 @@ CREATE TABLE anchor (
     rule_id       INTEGER NOT NULL REFERENCES rule(id) ON DELETE CASCADE,
     repository_id INTEGER REFERENCES repository(id) ON DELETE CASCADE,
     path_glob     TEXT    NOT NULL,
-    grounded_in   TEXT    CHECK (grounded_in IN ('evidence', 'mainline')),
     created_at    TEXT    NOT NULL,
+    grounded_in   TEXT    CHECK (grounded_in IN ('evidence', 'mainline')),
     UNIQUE (rule_id, repository_id, path_glob)
 );
 
@@ -774,6 +796,79 @@ END;
 # executescript() implicitly commits, which would silently defeat the
 # surrounding transaction and could leave a workspace half-migrated.
 MIGRATIONS: dict[int, tuple[str, ...]] = {
+    # 26 -> 27: one trigger message converges (CON-132, D-142).
+    #
+    # Migration 19 created `rule_retirement_is_append_only_delete` saying "a
+    # retirement cannot be undone"; the fresh DDL says "… undone — accept a new
+    # rule", which is the more useful half. Every workspace that passed through
+    # 19 still carries the shorter text, so the two shapes of the same trigger
+    # differ forever unless something recreates it. This does.
+    #
+    # **Migration 19 is left as it was.** Editing its text would make the file
+    # describe something it did not do, and would fix nothing: a workspace that
+    # already ran it has the old trigger in its schema, not in this file.
+    #
+    # Nothing is read or written. A trigger is schema, so this is the cheap
+    # half of CON-132 — the expensive half was column order, and that was
+    # settled by aligning the DDL to what `ALTER TABLE` produces rather than
+    # rebuilding the tables that hold every frozen decision.
+    26: (
+        "DROP TRIGGER rule_retirement_is_append_only_delete",
+        "CREATE TRIGGER rule_retirement_is_append_only_delete"
+        " BEFORE DELETE ON rule_retirement BEGIN"
+        " SELECT RAISE(ABORT,"
+        " 'rule_retirement is append-only: a retirement cannot be undone"
+        " — accept a new rule');"
+        " END",
+    ),
+    # 25 -> 26: the release line is removed (D-141).
+    #
+    # Migration 24 created these tables a few hours earlier. Both entries stay,
+    # because a workspace at 24 still has to pass through 25 to reach 26 — and
+    # because a reader of this file should meet the concept being created and
+    # then removed rather than find no trace of it.
+    #
+    # **The premise that removes it**, stated by the author when asked whether
+    # the concept was worth keeping: *always one version of the product is live
+    # at the same time.* A line is a branch, and `state` already answers what
+    # is coming — D-087's "agreed but not yet shipped", measured against
+    # mainline. A named set of refs earns its place only when two versions are
+    # live at once, which this product does not do.
+    #
+    # Safe to drop as data: both tables are empty everywhere except the live
+    # workspace, which holds one line declared while testing this and nothing
+    # that references it. Unlike `release` (D-133), neither recorded a decision
+    # about the product — a line records where to look, which is why it was
+    # mutable in the first place.
+    25: (
+        "DROP TABLE line_ref",
+        "DROP TABLE line",
+    ),
+    # 24 -> 25: release lines (CON-99, D-140).
+    #
+    # Two tables and nothing else. The ticket was raised by D-090 as a schema
+    # and rendering change across the governance store, on the reading that
+    # `rule` holds one current state per rule — and it does not. "In effect" is
+    # derived from an ancestry check (D-087), so a second line needs a second
+    # ref to ask against, not a second catalogue.
+    #
+    # Nothing is back-filled, and nothing needs to be: a workspace with no
+    # declared line behaves exactly as before, because the default line is the
+    # repository's own mainline, resolved as it always was.
+    24: (
+        "CREATE TABLE line ("
+        " id INTEGER PRIMARY KEY,"
+        " name TEXT NOT NULL UNIQUE,"
+        " declared_by TEXT NOT NULL,"
+        " created_at TEXT NOT NULL)",
+        "CREATE TABLE line_ref ("
+        " id INTEGER PRIMARY KEY,"
+        " line_id INTEGER NOT NULL REFERENCES line(id),"
+        " repository_id INTEGER NOT NULL REFERENCES repository(id),"
+        " ref TEXT NOT NULL,"
+        " created_at TEXT NOT NULL,"
+        " UNIQUE (line_id, repository_id))",
+    ),
     # 23 -> 24: the release concept is removed (CON-131, D-133).
     #
     # Schema 21 added `release` and `rule_version.release_id`; this takes both

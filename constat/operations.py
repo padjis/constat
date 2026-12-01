@@ -3362,6 +3362,12 @@ def product_state(
     A repository that cannot be read is reported, not skipped. Its rules would
     otherwise silently look unanchored, which reads as "retire these" — the
     opposite of what an unreadable repository licenses anyone to conclude.
+
+    **One mainline, by premise** (D-141). Always one version of this product is
+    live at a time, so there is one ref worth measuring against and `state`
+    needs no line to choose between. What is *coming* is already answered here
+    — D-087's "agreed but not yet shipped" is work on a branch mainline does
+    not have yet.
     """
     registry = Registry(workspace)
     entries = [
@@ -3763,7 +3769,21 @@ def render_state(state: ProductState) -> str:
             ]
         )
 
-    lines += ["## Read from", ""]
+    lines += [
+        "## Read from",
+        "",
+        # The coverage figures stay on the business page, by the author's
+        # decision closing CON-109 (D-138) — they measure the catalogue, not
+        # the code, so they are not the conflation product rule 8 forbids.
+        # What they are *not* is a score, and a bare "1.6%" invites reading
+        # them as one. The fuller note at the foot of the page is about the
+        # whole-product total; this is here so no percentage is met cold.
+        "Each repository as it stands on its mainline, and how much of it the "
+        "accepted rules claim. **A low share is normal** — most files "
+        "implement no business rule of their own — so this measures how much "
+        "has been written down, not how much of the product works.",
+        "",
+    ]
     for repo in state.repositories:
         if not repo.readable:
             lines.append(f"- **{repo.alias}** — could not be read: {repo.error}")
@@ -3912,8 +3932,22 @@ def render_state(state: ProductState) -> str:
             lines.append(
                 f"- {cite}**{item.rule.name}** ({area}) — {item.rule.statement}"
             )
-            anchors = ", ".join(f"`{a.path_glob}`" for a in item.rule.anchors)
-            lines.append(f"  - anchored to {anchors or '(nothing)'}")
+            # The paths used to be listed here, and they were the last code
+            # references left on a business page after D-115 — found three
+            # weeks later by the guard that closed CON-109 (D-138), because
+            # this section only renders when a rule's anchors have vanished.
+            #
+            # Nothing is lost by naming the command instead. The fact a reader
+            # of this page can act on is *which rule may have stopped
+            # describing the product*; the paths are how you investigate that,
+            # and investigating is what the evidence view is for.
+            how = f"`constat rule show {item.rule.ref}`" if item.rule.ref else (
+                "`constat rule show <CITATION>`"
+            )
+            lines.append(
+                f"  - {len(item.rule.anchors)} anchor(s), none of them still "
+                f"in mainline — {how} names them"
+            )
         lines.append("")
 
     claimed = sum(r.claimed_files for r in readable)

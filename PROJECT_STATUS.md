@@ -1,8 +1,179 @@
 # Project status
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
 **Current phase:** Phase 3 — Meaning and reporting (reshaped by D-035 … D-039)
-**Current session (2026-11-30), last act:** **the release concept is removed (CON-131, D-133), by
+**Current session (2026-12-01), last act:** **CON-132 is closed (D-142), and the defect was not the
+drift but its cause.** The ticket described column order in eight tables and one trigger message.
+It was **nine** tables — dropping the comparison floor from 19 to 5 reached two the ticket had not
+listed — and underneath it were three maps maintained **by hand** beside `MIGRATIONS`, listing what
+each migration added and took away.
+
+Those maps had already drifted and nothing said so: `attribution` was dated to 8 when
+`MIGRATIONS[8]` is what adds it, so it exists from 9 — an off-by-one that made a workspace at 8
+impossible to wind back, invisible because `EQUAL_FROM = 19` meant nothing ever tried. And the
+release line, added and removed earlier the same day, needed an entry put into one map and then
+moved to another: the trap re-set hours after the ticket describing it was written.
+
+So the maps are **derived from `MIGRATIONS`**, and a statement shape the deriver cannot invert
+**raises** instead of being skipped — a statement quietly ignored would let a rewind build a
+workspace that never existed, and the property would then be proved about a fiction. The floor is
+computed too: 5, the version the newest table rebuild arrives at, so a future rebuild moves it
+rather than leaving the file claiming coverage it has lost.
+
+The fresh DDL now lists columns in the order the migrations produce rather than where they read
+best. Aligning the DDL costs a little readability; aligning the data would mean rebuilding the
+tables holding every frozen decision, which migration 23 declined to do for a smaller reason. One
+trigger converges by migration 26 instead, and migration 19 is left as it was — editing its text
+would make the file describe something it did not do.
+
+**One SQLite behaviour, and I explained it wrongly first.** A `DROP COLUMN` failed with "incomplete
+input" and I wrote down that a `--` comment inside a `CREATE TABLE` was the cause — plausible, from
+one error message, and wrong. Comments are fine; **a comma** is the cause, in either comment style,
+because SQLite rewrites the stored DDL by splitting column definitions on commas without skipping
+comment text. Pinned by reproducing against SQLite 3.51.2 and varying one thing at a time, when
+asked whether the quirk could be fixed.
+
+**That question found a live latent defect.** `rule_version` — the table holding every frozen
+decision — had a five-line note with commas *inside* its parentheses, so the next migration dropping
+a column there would have failed. It had been there a day, and my reorder script had made it worse by
+appending a comma to each comment line. `tests/test_schema.py` now refuses any comma in a comment
+inside a table body, and asserts the failure against SQLite directly rather than trusting the
+explanation — because the previous explanation was equally plausible.
+
+**Suite: 1683 passed.** Open tickets: **4** — CON-19 (a realistic multi-change scenario) and three
+optional extras behind existing seams. Nothing open is waiting on a decision.
+
+---
+
+**Also on 2026-12-01:** **the release line was built and removed the same day
+(CON-99, then D-141), on the author's premise that always one version of the product is live at the
+same time.** Product rule 6 — "release streams are distinct" — is **retired** rather than left
+unmet, after being carried as "not yet met" (D-076) and then "intended work" (D-090) for twelve
+days. An invariant nobody intends to satisfy is not an invariant, and recording one made a limit
+look like a debt.
+
+**Three arguments settled it, and the second is the one I should have reached before writing any
+code.** A line is a branch, so the concept was a naming layer over something git already has. And
+`state` already answers what is coming: D-087's *agreed but not yet shipped* **is** the develop
+story, so the line added nothing for the only question anyone here has. The case that would justify
+it — two versions live at once with different customers — does not exist.
+
+**A claim in D-140 was wrong and is withdrawn.** It said the line was "also the Git Flow answer". It
+was not: D-121, D-125 and D-131 were defects in *gathering and attribution*, each fixed by its own
+ticket. `state --line` let somebody look at `develop`; it fixed none of them. I wrote that sentence
+from the shape of the problem rather than from what the three tickets had changed.
+
+**What this says about how it got built, which matters more than the code.** D-090 made CON-99 look
+large and important and it sat on the register for twelve days as intended work. I implemented it
+rather than asking whether the need was real — and the author asked that question, correctly, twice
+in two days: about the release concept (D-133) and about this. **Two concepts added and removed in
+two days is one mistake about evidence, not two about code.** D-133 set the standard and I failed to
+apply it to the next thing: a concept earns its place by somebody needing it, not by a ticket
+existing.
+
+**One finding is kept, in D-141, because whatever asks that question next will hit it:** a rule
+whose anchors were never looked for is **not** a retirement candidate. Declaring a line covering one
+of three repositories put *fourteen* rules under *Rules whose anchors are gone* — the
+confidently-wrong claim this product exists to prevent, produced by the feature meant to prevent it.
+What fixed it: "looked in" must mean **attempted**, not succeeded, because a repository that could
+not be read was still looked in and keeps the caveat D-070 wrote for that case.
+
+Schema 26 drops `line` and `line_ref`; migration 24 → 25 stays beside 25 → 26 so a workspace at 24
+still passes through, and a reader meets the concept being created and then removed. The live
+workspace migrated cleanly.
+
+**Suite: 1661 passed.** Open tickets: **5** — CON-132 (migration parity), CON-19 (a realistic
+multi-change scenario), and three optional extras behind existing seams (CON-59 docs backends,
+CON-62 Gemini, CON-63 ChatGPT). CON-136 was raised and withdrawn within the hour, with the concept
+it was stages 2 and 3 of.
+
+---
+
+**Earlier on 2026-12-01 (superseded by the above):** **CON-99 is closed (D-140), and D-090's estimate of it
+was wrong.** That entry had the ticket looking like a rewrite of the governance store for twelve
+days — "a rule version would have to be in effect on one line and not another, which the single
+`rule`/`rule_version` shape cannot express". It can. *In effect* has been **derived** since CON-96:
+D-087 asks whether a rule's evidence commits are ancestors of mainline. So a second line needed a
+second **ref to ask against**, not a second catalogue. The estimate was made by reasoning about the
+schema instead of reading what computes the answer.
+
+Schema 25 is two tables. `rule_version` gains no column, because **acceptance is not per line and
+shipping is** — the assumption put to the author before any code was written, and confirmed: for
+the same code the same rule is recorded. `constat line add/point/list/show`, and
+`constat state --line develop`.
+
+**Running it found two things the design had not, and the second is the point of the whole
+project.** A repository the line names no ref for gets its own state rather than an `error` — "could
+not be read" and "this line does not describe this" license different conclusions. And a rule
+anchored only in those repositories **was being called a retirement candidate**: declaring `develop`
+for one of the three live repositories put *fourteen* rules under *Rules whose anchors are gone*.
+That is the confidently-wrong claim this product exists to prevent, produced by the feature meant to
+prevent it. They now render under *Not described by this line*, which claims nothing either way. The
+distinction that makes it work: `looked_in` means **attempted**, not succeeded — a repository that
+could not be read was still looked in, and keeps the caveat D-070 wrote for that case.
+
+**This is also the Git Flow answer.** `LIMITS.md` § 3 produced three wrong answers in one session
+(D-121, D-125, D-131), every one from an integration branch and none from parallel supported lines.
+`constat state --line develop` now says which ref it read. The limit is **narrowed, not lifted** —
+gathering still measures pending-versus-landed against mainline alone — and that is CON-136 rather
+than a sentence here.
+
+**Before it, CON-109 closed (D-138) and the validation tickets were dropped (D-139).** The coverage
+figures stay on the business page by the author's decision, with a line under the heading because a
+bare `1.6%` reads as a score. Closing it meant a guard across every business page kind, and writing
+that guard found the **third** regression of the same property: `## Rules whose anchors are gone`
+still printed `anchored to backend/…/DeleteService.java`, surviving D-115 for three weeks because
+that section only renders when a rule's anchors have vanished. A property proved on the pages that
+happen to render is not proved. CON-26, CON-27 and CON-28 went from ⏸️ to ❌: a deferred ticket is a
+claim about the future, and three of them put *discovery* in every count of open work for two weeks.
+
+**Suite: 1679 passed.** Open tickets: **6** — closing CON-99 raised CON-136 for the two stages left
+out of it, so the count is unchanged. CON-132 (migration parity), CON-136 (publishing and gathering
+per line), CON-19 (a realistic multi-change scenario), and three optional extras behind existing
+seams (CON-59 docs backends, CON-62 Gemini, CON-63 ChatGPT).
+
+---
+
+**Earlier on 2026-12-01:** **CON-109 is closed (D-138) — the last ticket that was
+waiting on a decision rather than on work.** The author's answer to its one open question: the
+coverage figures stay on the business page. They measure the *catalogue*, not the code, so nothing
+in them is the conflation product rule 8 forbids — and a line now sits under the heading, because a
+bare `1.6%` invites being read as a score when a low share is normal.
+
+**Closing it properly meant a guard, and writing the guard found a third regression.** The property
+— no business page names a file, class or method — had already escaped twice: D-117 (the business
+repository had Java in it, because CON-109 was scoped to a renderer when the target was what
+mattered) and D-120 (two renderers emitting the same prose, one of them not knowing which directory
+it wrote from). Today's: `## Rules whose anchors are gone` still rendered `anchored to
+backend/…/DeleteService.java`. It survived D-115 for three weeks because that section only appears
+when a rule's anchors have vanished, which no routine run produces. **A property proved on the pages
+that happen to render is not proved.**
+
+`tests/test_business_pages_carry_no_code.py` now checks every business page kind, and a second test
+fails if a new kind is added to `publish/port.py` without being covered — the guard that has to be
+*remembered* is the one that failed twice. The section now points at `constat rule show` instead of
+printing paths; nothing is lost, because what a reader of a business page can act on is which rule
+may have stopped describing the product.
+
+One assertion in `test_product_state.py` was reversed — it required the vanished path on the page —
+and the reversal is recorded in the test, as CON-109's first reversal is. A flipped assertion with
+no explanation is indistinguishable from a bug.
+
+**The validation tickets are dropped (D-139).** CON-26, CON-27 and CON-28 — discovery
+conversations, a design partner, pilot commitments — were deferred by D-088 and are now withdrawn by
+the author's decision. A deferred ticket is a claim about the future, and these made one nobody
+intended to act on: three ⏸️ rows put *discovery* in every count of open work for two weeks, which
+is misleading in a register whose purpose is that a reader can see the real state. `DISCOVERY.md`
+stays as an artefact; nothing points at it as pending.
+
+**Suite: 1659 passed.** Open tickets: **6**, and none of them is waiting on a decision — CON-99
+(parallel release lines), CON-132 (migration parity), CON-19 (a realistic multi-change scenario),
+and three optional extras behind existing seams (CON-59 docs backends, CON-62 Gemini, CON-63
+ChatGPT).
+
+---
+
+**Previous session (2026-11-30), last act:** **the release concept is removed (CON-131, D-133), by
 the author's decision that it made the MVP more complex than it was worth.** Schema 24 drops the
 `release` table and `rule_version.release_id`; `constat release` and `rule accept --release` are
 gone; `CatalogueHistory`, the release page and the index's *By release* section with them. **14

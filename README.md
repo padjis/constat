@@ -68,7 +68,7 @@ If your default branch is not your production line, Constat will draw a confiden
 | Your model | What goes wrong |
 | --- | --- |
 | **Git Flow** (`develop` for integration, `master`/`main` for production) | If `origin/HEAD` points at `develop`, "already landed" means merged to `develop`, and `constat state` presents unreleased behaviour as current product behaviour. If it points at `master`, the whole `develop` tree reads as never landed. Which you get depends on a repository setting, not on your workflow. |
-| **Long-lived parallel release lines** (1.x and 2.x both supported) | There is one mainline, so behaviour shipped only in 1.x is either invisible or reads as unlanded. Those branches are treated as staging ahead of trunk, not as parallel production. |
+| **Long-lived parallel release lines** (1.x and 2.x both supported) | **Out of scope by premise** (D-141): Constat assumes one version of the product is live at a time. There is one mainline, so behaviour shipped only in 1.x is either invisible or reads as unlanded. |
 | **Environment branches** (a `production` branch downstream of `main`) | The same inversion as Git Flow. |
 | **Fork-based or patch/email workflows** | A ticket's work is not reachable from any ref in the registered clone, so it reads as matching nothing. |
 

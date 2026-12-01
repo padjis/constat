@@ -8,6 +8,294 @@ Format: `## D-NNN · YYYY-MM-DD · Title` → **Decision**, **Context**, **Conse
 
 ---
 
+## D-142 · 2026-12-01 · The rewind is derived from the migrations, and the fresh DDL follows them
+
+**Closes CON-132.**
+
+**Decision.** Three things, and the first matters most.
+
+**The test helper's maps are computed from `MIGRATIONS`, not written by hand.** `INTRODUCED_AT`,
+`TABLES_INTRODUCED_AT` and `REMOVED_AT` listed what each migration added and took away, maintained
+by whoever wrote the migration. They are now derived by reading the statements, and a shape the
+deriver cannot invert **raises** rather than being skipped.
+
+**The fresh DDL lists columns in the order the migrations produce**, not where they read best. Nine
+tables moved. `ALTER TABLE` can only append, so a column a migration added sits at the end of a
+migrated workspace's table forever; aligning the DDL costs a little readability, and aligning the
+data would mean rebuilding the tables that hold every frozen decision — which migration 23 declined
+to do for a smaller reason.
+
+**One trigger converges by migration.** Migration 19 wrote `rule_retirement is append-only: a
+retirement cannot be undone`; the fresh DDL said `… undone — accept a new rule`. Migration 26
+recreates it, so a workspace that passed through 19 stops carrying the shorter text. **Migration 19
+is left as it was** — editing its text would make this file describe something it did not do, and
+would fix nothing, because a workspace that already ran it holds the old trigger in its own schema.
+
+A migrated workspace now matches a fresh one from **every version a rewind can build**: 5 upward,
+where 5 is computed as the version the newest table rebuild arrives at (migration 4 creates a
+replacement, copies, drops the original and renames, and nothing should invert that by pattern).
+
+**Context.** The maps had drifted and nothing said so. `attribution` was recorded as introduced at
+8 when `MIGRATIONS[8]` is what adds it, so it exists from 9 — an off-by-one that made a workspace at
+8 impossible to wind back, and which was invisible because `EQUAL_FROM = 19` meant nothing ever
+tried. The release line, added and removed within one day, needed an entry put into one map and then
+moved to another: the same trap re-set hours after the ticket describing it was written.
+
+**What the lower floor then found.** Two more column-order divergences the ticket had not listed, in
+`rule_proposal_decision` and `rule_proposal` — reachable only once the floor dropped from 19 to 5.
+The ticket said "eight tables"; it is nine.
+
+**A SQLite behaviour, and the first explanation of it was wrong.** Dropping a column failed with
+"incomplete input", and this entry first said a `--` comment inside a `CREATE TABLE` was the cause.
+It is not: comments are fine, and so are parentheses inside them. **A comma is the cause** — in
+either comment style — because SQLite rewrites the stored DDL by splitting column definitions on
+commas and does not skip comment text, so a comma in a comment reads as a column separator. Pinned
+by reproducing it against SQLite 3.51.2 and varying one thing at a time, after the plausible
+explanation was written down unverified.
+
+**It was latent in `rule_version`**, the table holding every frozen decision: a five-line note with
+commas sat inside its parentheses for a day, and the next migration to drop a column there would
+have failed. Found by scanning the schema once the mechanism was understood, not by the suite.
+`tests/test_schema.py` now refuses any comma in a comment inside a table body, and asserts the
+failure against SQLite directly rather than taking this explanation on trust — because the previous
+explanation was also plausible.
+
+Not fixable from here, and entirely avoidable: notes go above the `CREATE TABLE`, not inside it.
+
+**Consequences.** Adding a migration no longer means remembering to edit a map. Removing a table no
+longer means moving an entry between two of them. A statement shape nobody has taught the deriver
+fails loudly on the next test run, which is the behaviour this whole mechanism exists to have:
+`tests/test_schema.py` now has a class about the derivation itself, including that the off-by-one
+cannot come back.
+
+**Also corrected.** The script that reordered the columns treated those five comment lines as column
+definitions and appended a comma to each, which made the hazard worse while the explanation of it
+was wrong. Both are fixed; the note is above the table now.
+
+**Not done.** Versions below 5 stay uncheckable, and that is a floor rather than a gap: inverting a
+table rebuild by pattern-matching is how a test comes to prove a property about a workspace that
+never existed.
+
+**Status.** accepted
+
+---
+
+## D-141 · 2026-12-01 · One version of the product is live at a time; product rule 6 is retired
+
+**Reverts CON-99 and D-140 the same day they landed. Supersedes D-090. Retires product rule 6.
+Withdraws CON-136.**
+
+**Decision.** The premise, stated by the author when asked whether the release-line concept was
+worth keeping: **always one version of the product is live at the same time.** Constat is built on
+that. There is one mainline per repository, it is what is shipped, and nothing in the product
+describes a second live version.
+
+So the release line is removed. Schema 26 drops `line` and `line_ref`, `constat line` and
+`state --line` are gone, and `product_state` takes no line. **Product rule 6 — "release streams are
+distinct, do not assume one linear timeline" — is retired rather than left unmet**: an invariant
+nobody intends to satisfy is not an invariant, and recording it as "intended work" for twelve days
+made a limit look like a debt.
+
+**What settled it.** Three arguments, and the second is the one I should have reached before
+building anything:
+
+1. **A line is a branch.** `line_ref` stores a ref per repository, so the concept was a naming
+   layer over something git already has — worth its weight only for a *set* of refs across
+   repositories, which needs more than one repository with more than one live version.
+2. **`state` already answers what is coming.** D-087's three-way split gives *in effect*, *agreed
+   but not yet shipped*, and *uncheckable*, all against mainline. "Agreed but not shipped" **is**
+   the develop story. The line added nothing for the only question anyone here actually has.
+3. **The case that would justify it does not exist.** Two versions live at once, with different
+   behaviour and different customers. Asked directly, the answer was no.
+
+**A claim in D-140 was wrong and is withdrawn.** It said the line was "also the Git Flow answer".
+It was not, for the part that hurt: D-121, D-125 and D-131 were defects in *gathering and
+attribution*, each fixed by its own ticket. `state --line` let somebody look at `develop`; it fixed
+none of the three. I wrote the sentence from the shape of the problem rather than from what the
+three tickets had actually changed.
+
+**What this says about how the ticket got built.** D-090 made CON-99 look large and important, and
+it stayed on the register for twelve days as intended work. I implemented it rather than asking
+whether the need was real — and the author asked that question, correctly, twice in two days: once
+about the release concept (D-133) and once about this. Two concepts added and removed in two days is
+not two mistakes about code; it is one about evidence. D-133 set the standard and I did not apply it
+to the next thing: **a concept earns its place by someone needing it, not by a ticket existing.**
+
+**What is kept, because it was true independently of lines.** Nothing in the code — `off_line` and
+`undescribed` go with the concept. But the finding behind them is recorded here, because whatever
+asks that question next will hit it: **a rule whose anchors were never looked for is not a
+retirement candidate.** Declaring a line covering one of three repositories put fourteen rules under
+*Rules whose anchors are gone* — the confidently-wrong claim the product exists to prevent, produced
+by the feature meant to prevent it. The distinction that fixed it: "looked in" must mean
+*attempted*, not *succeeded*, because a repository that could not be read was still looked in and
+keeps the caveat D-070 wrote for that case.
+
+**Consequences.** `README.md`'s branching table and `LIMITS.md` § 3 change from "a limit CON-99 will
+lift" to "out of scope by premise" — the honest form, and a shorter document. `PRODUCT_SPEC.md` § 7
+records rule 6 as retired with the date and the reason. **`CLAUDE.md` lists the product rules I am
+expected to defend and still carries rule 6; that is the author's file and is flagged rather than
+edited.**
+
+Migration 24 → 25 stays in `MIGRATIONS` beside 25 → 26. A workspace at 24 still passes through, and
+a reader meets the concept being created and then removed rather than finding no trace of it.
+
+**Status.** accepted
+
+---
+
+## D-140 · 2026-12-01 · Acceptance is not per line; shipping is
+
+**Implements CON-99 and corrects D-090's estimate of what it costs.**
+
+**Decision.** A **release line** is a named set of refs, one per repository. `constat state --line
+2.x` reads the same catalogue against those refs instead of each repository's mainline, and a rule
+reads as in effect on the lines whose code carries it.
+
+**A rule version is agreed once.** Acceptance carries no line, and `rule_version` gains no column.
+Which lines a rule is live on is a fact about refs, answered by the ancestry check that already
+answers it for mainline (D-087).
+
+The author confirmed this directly before any of it was written. The case that would have broken it
+— approving a rule for 2.x only while identical code runs on 1.x — got the answer that **for the
+same code the same rule is recorded**. Where behaviour genuinely differs between lines the code
+differs and the check sees it; where it differs by configuration, that is one conditional rule
+(D-071).
+
+**What D-090 got wrong, and it is worth naming.** That entry said a rule version would have to be in
+effect on one line and not another, "which the single `rule` / `rule_version` shape cannot express —
+`rule` holds one current state per rule, and every renderer assumes it". It does not. *In effect* has
+been derived since CON-96, so a second line needed a **second ref to ask against**, not a second
+catalogue. The estimate was made by reasoning about the schema instead of reading what computes the
+answer, and it kept the ticket looking like a rewrite for twelve days.
+
+**Schema 25** is two tables, `line` and `line_ref`. **Mutable, unlike most of this store**: a line
+records *where to look*, not what somebody decided, so a ref typed wrongly is corrected rather than
+preserved. That is the reasoning that leaves `repository` mutable, and the opposite of `area`, which
+a person declares *as* a statement about the product.
+
+**A ref is taken literally.** `resolve_mainline` prefers `origin/<branch>` because a branch name is
+all it has; `resolve_declared_ref` does not guess. Given `origin/release/2.x` it would otherwise try
+`origin/origin/release/2.x`, fall back, and report `from_remote=False` — putting "only as current as
+your last pull" on a picture read from the shared ref. A wrong disclosure is worse than none,
+because it is read as information.
+
+**Two things running it found that the design had not.**
+
+**A repository the line does not name is reported as outside it**, with its own state rather than an
+`error`. "Could not be read" and "this line does not describe this repository" license entirely
+different conclusions, and the second is not a fault — a line covering one of three repositories is
+a normal thing to declare.
+
+**And a rule anchored only in those repositories is not a retirement candidate.** Declaring
+`develop` for one of the three live repositories put **fourteen** rules under *Rules whose anchors
+are gone* — because their anchors are in the two repositories the line says nothing about. That is
+the confidently-wrong claim this product exists to prevent, produced by the feature meant to prevent
+it. They now render under *Not described by this line*, which says nothing either way. The
+distinction that makes it work: `looked_in` means **attempted**, not succeeded — a repository that
+could not be read was still looked in, and keeps the caveat D-070 wrote for exactly that case.
+
+**Consequences.** The default is unchanged: a workspace that declares no line behaves exactly as
+before, which is what makes this safe to land on one holding 25 accepted rules.
+
+**This is also the Git Flow answer**, which is what has actually been costing us. `LIMITS.md` § 3's
+limit produced three wrong answers in one session (D-121, D-125, D-131), none of them from parallel
+supported lines and all of them from an integration branch. Declaring `develop` as a line turns that
+into a picture that says which ref it read. The limit is not lifted — gathering still measures
+pending-versus-landed against mainline alone — and saying so is the next ticket rather than a
+sentence here.
+
+**Not done, deliberately.** Publishing a page per line, and gathering per line — raised as CON-136.
+Gathering per line makes a ticket's `pending`-versus-`landed` status a per-line answer, which
+cascades into the review page, so it is a ticket rather than a flag.
+
+**Status.** accepted
+
+---
+
+## D-139 · 2026-12-01 · The validation tickets are dropped, not held open
+
+**Amends D-088's disposal, not its reasoning.** That decision deferred CON-26, CON-27 and CON-28
+"rather than withdrawn, because the purpose could change again". The author's decision today is to
+drop them.
+
+**Decision.** CON-26 (discovery conversations), CON-27 (a design partner) and CON-28 (pilot
+commitments) are **withdrawn**. The validation track is not paused; it is not the plan. Nothing
+replaces them — the measure set by D-088 stands: whether a reader of this repository can follow why
+each thing is the way it is, and whether what is claimed is true.
+
+**Context.** A deferred ticket is a claim about the future, and these made one nobody intends to
+act on. Three rows reading ⏸️ for two weeks put *discovery* in every count of open work and in
+every answer to "what is left", which is misleading in a register whose whole purpose is that a
+reader can see the real state. Withdrawn is the honest marker: it says somebody decided, and when.
+
+**Consequences.** `DISCOVERY.md` stays exactly as it is. It was written in the mistaken frame
+D-088 owned up to, and it remains a usable artefact — the script, the outreach message, the record
+template and the ten assumptions it would have tested. What changes is that nothing in the register
+points at it as pending work. If the purpose ever changes, the work is to open a new ticket, not to
+revive one of these: a ticket reopened two years later carries a context nobody still has.
+
+`PRODUCT_SPEC.md` § 10's note is updated to say withdrawn rather than deferred. § 8's success
+signals were already not the measure (D-088) and are left as the record of what was once intended.
+
+Open tickets go from nine to six, and **none of the six is waiting on a decision.**
+
+**Status.** accepted
+
+---
+
+## D-138 · 2026-12-01 · The coverage figures stay on the business page, and the last paths come off it
+
+**Closes CON-109**, which had been amber since 2026-11-19 with one question left open.
+
+**Decision.** The coverage figures — `631 file(s), 10 claimed by a rule (1.6%)` — **stay** on
+`constat state` and on the published catalogue page, by the author's decision. They measure the
+*catalogue*, not the code, so they are not the conflation product rule 8 forbids: nothing in them
+is a path, a filename, a class or a method.
+
+What is added is a line immediately under the heading, because a bare `1.6%` invites being read as
+a score: *a low share is normal, most files implement no business rule of their own, so this
+measures how much has been written down rather than how much of the product works.* The fuller
+D-038 note at the foot of the page is about the whole-product total and stays where it is.
+
+**And the guard the ticket should have shipped with.** The property — no business page names a
+file, class or method — is now asserted across **every** business page kind, in
+`tests/test_business_pages_carry_no_code.py`, with a second test that fails if a new page kind is
+added to `publish/port.py` without being checked.
+
+**Context, which is why the guard matters more than the decision.** This property has now regressed
+three times, each time in a place the previous fix did not reach:
+
+- **D-117** — the business repository had Java in it. D-115 took paths off the catalogue page, and
+  an hour later a ticket page carrying 6 KB of `backend/src/main/java/…` went to the same
+  repository. CON-109 had been scoped to a *renderer* when what mattered was the *target*.
+- **D-120** — `render_state` and `render_area` emitted the same rule prose from two places, and
+  only one of them knew which directory it was writing from.
+- **Today** — writing the guard found the third: `## Rules whose anchors are gone` still rendered
+  `anchored to \`backend/…/DeleteService.java\``. It survived D-115 for three weeks because the
+  section only appears when a rule's anchors have vanished, which no routine run produces. A
+  property proved on the pages that happen to render is not proved.
+
+That section now says `1 anchor(s), none of them still in mainline — \`constat rule show R-13\`
+names them`. Nothing is lost: what a reader of a business page can act on is *which rule may have
+stopped describing the product*, and the paths are how you investigate that — which is what the
+evidence view is for (D-115, D-118).
+
+**Consequences.** One test in `test_product_state.py` reversed: it required the vanished path on the
+page. The reversal is recorded in the test rather than applied silently, as `test_no_path_is_named`
+records CON-109's first reversal — a flipped assertion with no explanation is indistinguishable from
+a bug.
+
+The guard asserts what Constat's **renderers** emit, not vocabulary a person chose. A rule statement
+somebody approved could legitimately say "the site serves a robots.txt", and refusing that would be
+a different and wrong rule.
+
+Product rule 2 is unweakened throughout: every anchor stays stored and stays inspectable in
+`rule show`.
+
+**Status.** accepted
+
+---
+
 ## D-137 · 2026-11-30 · Three commands become three flags, and one of them fixed a defect
 
 **Closes CON-135. Amends D-060's surface (not its decision), D-107 and D-108's command shapes.**

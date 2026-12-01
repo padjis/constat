@@ -245,7 +245,17 @@ class TestRetirementCandidates:
 
     def test_it_is_a_candidate_and_the_wording_says_so(self, product) -> None:
         """Flagged, never retired. A rule leaves the picture only by a human
-        decision, and the report must not imply otherwise."""
+        decision, and the report must not imply otherwise.
+
+        **The last assertion was reversed by D-138**, and the reversal is the
+        same correction CON-109 made everywhere else. It used to require the
+        vanished path on the page; this section was the one place code
+        references survived D-115, because it renders only when a rule's
+        anchors have gone and the fixture for that is rare. What a reader of a
+        business page can act on is *which rule may have stopped describing
+        the product* — the paths are how you investigate that, and `rule show`
+        is where investigating happens.
+        """
         workspace, clones = product
         seed_rule(
             workspace,
@@ -258,7 +268,9 @@ class TestRetirementCandidates:
 
         assert "Retirement candidates, not" in body
         assert "human decision" in body
-        assert "`gone.py`" in body
+        assert "`gone.py`" not in body
+        assert "1 anchor(s), none of them still in mainline" in body
+        assert "constat rule show" in body
 
     def test_nothing_is_flagged_when_every_anchor_holds(self, product) -> None:
         """Disclosure is a signal, not a section on every document."""
